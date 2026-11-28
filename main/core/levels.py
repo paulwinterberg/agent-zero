@@ -75,6 +75,10 @@ class TestLevel(Level):
 class AntarcticaLevel(Level):
     MESSAGES = {}
 
+class TrafficLevel(Level):
+    MESSAGES = {}
+    AMBIENCE = "storegraphic-traffic-in-city-309236.mp3"
+
 class BossBattleLevel(Level):
     MESSAGES = {}
     AMBIENCE = "city_sounds.mp3"
@@ -168,5 +172,6 @@ LEVELS = {
     "hq_lobby": HQLobbyLevel,
     "testlevel": TestLevel,
     "antarctica": AntarcticaLevel,
+    "traffic": TrafficLevel,
     "bossbattle": BossBattleLevel,
 }

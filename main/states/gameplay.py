@@ -10,6 +10,7 @@ from core import screen
 from globals import globs
 from core import levels
 from entities.player.player import Player
+from entities.traffic import TrafficManager
 from states.game_state import GameState
 from core.renderer import load_tilemap, render_world, get_ui_manager, get_ui_manager
 from core.interactions import InteractionManager
@@ -23,6 +24,7 @@ LEVEL_DISPLAY_NAMES = {
     "hq_lobby": "HQ Lobby",
     "testlevel": "Test Level",
     "antarctica": "Antarctica",
+    "traffic": "Traffic",
     "bossbattle": "Boss Battle",
 }
 
@@ -53,10 +55,12 @@ class Gameplay(GameState):
             self.group,
             self.tool_manager,
         )
+        self.traffic_manager = None
         
         self.level_meta = levels.LEVELS[level]
         self.ambience_sound = None
         self.boss_ending_started = False
+        self.traffic_ending_started = False
         
         #load ambience sound if existing
         if self.level_meta.AMBIENCE:
@@ -64,10 +68,16 @@ class Gameplay(GameState):
                 self.level_meta.AMBIENCE, loops=-1, fade_ms=1000
             )
         
-        self.tilemap.zoom_to(4)
+        self.tilemap.zoom_to(0.85 if level == "traffic" else 4)
         
         spawnPoint = self.tilemap.get_object("Spawns", "PlayerSpawn")
         self.player.goto((spawnPoint.x, spawnPoint.y))
+        if level == "traffic":
+            self.traffic_manager = TrafficManager(
+                self.tilemap,
+                self.group,
+                self.player,
+            )
 
         self.tool_manager.spawn_tools_from_map()
 
@@ -222,7 +232,11 @@ class Gameplay(GameState):
             self.interaction_feedback = ""
 
         self.enemy_manager.update(dt)
-        self.player.update(dt, self.tilemap)
+        if self.traffic_manager is None:
+            self.player.update(dt, self.tilemap)
+        elif self.traffic_manager.update(dt):
+            self._start_traffic_ending()
+            return
         self._update_tutorial_feedback()
         if self.tutorial_active or self.completion_started:
             return
@@ -319,6 +333,25 @@ class Gameplay(GameState):
                 on_complete=self._complete_bossfight_mission,
             )
         )
+
+    def _start_traffic_ending(self):
+        if self.traffic_ending_started:
+            return
+        self.traffic_ending_started = True
+        if self.ambience_sound is not None:
+            self.ambience_sound.stop()
+
+        from states.intro_video import IntroVideo
+
+        state_manager.push(
+            IntroVideo(
+                "assets/videos/MI6_Defeated.mp4",
+                on_complete=self._complete_traffic_mission,
+            )
+        )
+
+    def _complete_traffic_mission(self):
+        self._start_completion()
 
     def _complete_bossfight_mission(self):
         self._start_completion()
