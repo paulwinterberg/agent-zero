@@ -1,9 +1,6 @@
-import pygame
-
-from moviepy import VideoFileClip
-from core import renderer, state_manager
+from core import state_manager
 from states.gameplay import Gameplay
-from states.game_state import GameState
+from states.video_state import VideoState
 
 class IntroVideo(GameState):
     def __init__(self, video_path="assets/videos/intro.mp4", on_complete=None):
@@ -35,22 +32,5 @@ class IntroVideo(GameState):
             self.clip = None
         pygame.mixer.music.stop()
 
-    def draw(self, screen: pygame.Surface, dt):
-        if self.elapsed > self.clip.duration:
-            renderer.screen.fill((0, 0, 0, 0))
-            return pygame.display.flip()
-        
-        t = min(self.elapsed, self.clip.duration - 0.001)
-        frame = self.clip.get_frame(t)
-        surf = pygame.surfarray.make_surface(frame.swapaxes(0, 1))
-    
-        target = renderer.screen
-        tw, th = target.get_size()
-        vw, vh = surf.get_size()
-        scale = min(tw / vw, th / vh)
-        new_size = (int(vw * scale), int(vh * scale))
-    
-        surf = pygame.transform.smoothscale(surf, new_size)
-        target.fill((0, 0, 0))
-        target.blit(surf, ((tw - new_size[0]) // 2, (th - new_size[1]) // 2))
-        pygame.display.flip()
+    def on_finished(self):
+        state_manager.replace(Gameplay(level="tutorial"))

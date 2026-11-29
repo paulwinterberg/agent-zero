@@ -9,6 +9,7 @@ from core import screen
 
 from globals import globs
 from core import levels
+from core import hints
 from entities.player.player import Player
 from entities.traffic import TrafficManager
 from states.game_state import GameState
@@ -64,10 +65,12 @@ class Gameplay(GameState):
         self.antarctica_ending_started = False
         
         #load ambience sound if existing
+        self.ambience_sound = None
         if self.level_meta.AMBIENCE:
             self.ambience_sound = audio.play_sfx(
                 self.level_meta.AMBIENCE, loops=-1, fade_ms=1000
             )
+            self.ambience_sound = audio.play_sfx(self.level_meta.AMBIENCE, loops=-1, fade_ms=1000)
         
         self.tilemap.zoom_to(0.85 if level == "traffic" else 4)
         
@@ -109,15 +112,21 @@ class Gameplay(GameState):
                 manager=get_ui_manager(),
             )
         self.ammo_label = pygame_gui.elements.UILabel(
-            relative_rect=pygame.Rect((20, 50), (220, 30)),
+            relative_rect=pygame.Rect(
+                (
+                    max(0, round(screen_size.x) - ammo_label_size[0] - ammo_label_margin),
+                    max(0, round(screen_size.y) - ammo_label_size[1] - ammo_label_margin),
+                ),
+                ammo_label_size,
+            ),
             text="",
             manager=get_ui_manager(),
+            object_id=pygame_gui.core.ObjectID(class_id="@ammo_label")
         )
 
         self.ammo_label.hide()
         self.interaction_feedback = ""
         self.interaction_feedback_timer = 0
-        self.tutorial_active = False
         self.hint_active = False
         self.hint_image = pygame.image.load(
             "tiled/tilesets/Hint.png"
@@ -261,8 +270,22 @@ class Gameplay(GameState):
         self._update_ammo_label()
         self._update_boss_hud()
         
+        self.tilemap.teleport_player_from_out_of_bounds(self.player)
+        
         for event in events:
-            self.tool_manager.handle_event(event, self.player)
+            held_tool = self.tool_manager.current_tool
+            handled = self.tool_manager.handle_event(event, self.player)
+            if (
+                event.type == pygame.KEYDOWN
+                and event.key == settings.TOOL_RELOAD
+                and held_tool
+                and getattr(held_tool, "reload_item_name", None)
+                and getattr(held_tool, "amount", 0)
+                < getattr(held_tool, "max_amount", getattr(held_tool, "amount", 0))
+                and not handled
+            ):
+                self.interaction_feedback = "No ammo"
+                self.interaction_feedback_timer = 2
             if (
                 event.type == pygame.KEYDOWN
                 and event.key == pygame.K_SPACE
@@ -410,6 +433,9 @@ class Gameplay(GameState):
             self.interaction_feedback = self.level_meta.MESSAGES[name]
             self.tutorial_active = True
             self.interaction_feedback_timer = 0
+            hints.display(self.level_meta.MESSAGES[name], should_pause_game=True)
+            return True
+        return False
 
     def _start_completion(self):
         if self.completion_started:
@@ -450,9 +476,10 @@ class Gameplay(GameState):
             self.player,
         )
         self._draw_money_counter(screen)
+        self._draw_reload_hint(screen)
         if self.tool_manager.weapon_wheel_open:
             self._draw_weapon_wheel(screen)
-        if self.interaction_feedback_timer > 0 or self.tutorial_active:
+        if self.interaction_feedback_timer > 0:
             self._draw_interaction_feedback(screen)
         if self.pause_menu_active:
             self._draw_pause_menu(screen)
@@ -838,6 +865,12 @@ class Gameplay(GameState):
         text = self.interaction_feedback_font.render(
             "Press SPACE to read.", True, (255, 255, 255)
         )
+        for index, prompt in enumerate(prompts):
+            rendered_prompt = self.interaction_feedback_font.render(
+                prompt, True, (255, 255, 255)
+            )
+            text.blit(rendered_prompt, (0, index * line_height))
+
         padding = 16
         panel = pygame.Surface(
             (text.get_width() + padding * 2, text.get_height() + 16),
@@ -943,9 +976,6 @@ class Gameplay(GameState):
                 current_line = candidate
         if current_line:
             lines.append(current_line)
-        if self.tutorial_active:
-            lines.append("Press SPACE to continue.")
-
         line_height = self.interaction_feedback_font.get_linesize()
         text = pygame.Surface(
             (
@@ -976,13 +1006,39 @@ class Gameplay(GameState):
         screen.blit(panel, panel_rect)
         screen.blit(text, text.get_rect(center=panel_rect.center))
 
+    def _draw_reload_hint(self, screen):
+        held_tool = self.tool_manager.current_tool
+        if not held_tool or not getattr(held_tool, "reload_item_name", None):
+            return
+
+        key = pygame.key.name(settings.TOOL_RELOAD).upper()
+        text = self.reload_hint_font.render(
+            f"{key} to reload", True, (255, 255, 255)
+        )
+        padding = 10
+        panel = pygame.Surface(
+            (text.get_width() + padding * 2, text.get_height() + padding),
+            pygame.SRCALPHA,
+        )
+        pygame.draw.rect(
+            panel, (20, 25, 29, 225), panel.get_rect(), border_radius=5
+        )
+        pygame.draw.rect(
+            panel, (95, 205, 145), panel.get_rect(), 2, border_radius=5
+        )
+        panel_rect = panel.get_rect(
+            bottomright=(screen.get_width() - 24, screen.get_height() - 72)
+        )
+        screen.blit(panel, panel_rect)
+        screen.blit(text, text.get_rect(center=panel_rect.center))
+
     def _update_ammo_label(self):
         held_tool = self.tool_manager.current_tool
         if held_tool and held_tool.name.startswith("Pistol"):
             self.ammo_label.set_text(f"{held_tool.name}: {held_tool.amount} rounds")
             self.ammo_label.show()
         elif held_tool and held_tool.name == "Taser":
-            self.ammo_label.set_text(f"Taser: {held_tool.amount} Energy")
+            self.ammo_label.set_text(f"{held_tool.amount} Energy")
             self.ammo_label.show()
         else:
             self.ammo_label.hide()

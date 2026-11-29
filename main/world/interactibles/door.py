@@ -7,6 +7,7 @@ from world.interactibles.interactible import Interactible
 
 class Door(Interactible):
     PUZZLE_DOOR_NAMES = ("IronDoor2", "IronDoor3", "IronDoor4")
+    HITBOX_HEIGHT = 5
 
     def __init__(self):
         super().__init__()
