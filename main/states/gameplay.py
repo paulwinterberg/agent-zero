@@ -11,6 +11,7 @@ from globals import globs
 from core import levels
 from core import hints
 from entities.player.player import Player
+from entities.traffic import TrafficManager
 from states.game_state import GameState
 from core.renderer import load_tilemap, render_world, get_ui_manager, get_ui_manager
 from core.interactions import InteractionManager
@@ -18,7 +19,28 @@ from world.tools.tools import MissionToolManager
 from world.interactibles.hint import Hint
 from enemies.enemy_manager import EnemyManager
 
+LEVEL_DISPLAY_NAMES = {
+    "tutorial": "Tutorial",
+    "containership": "Containership",
+    "hq_lobby": "HQ Lobby",
+    "testlevel": "Test Level",
+    "antarctica": "Antarctica",
+    "traffic": "Traffic",
+    "bossbattle": "Boss Battle",
+}
+
+
 class Gameplay(GameState):
+    LEVEL_OPTIONS = tuple(
+        (
+            level_name,
+            LEVEL_DISPLAY_NAMES.get(
+                level_name, level_name.replace("_", " ").title()
+            ),
+        )
+        for level_name in levels.LEVELS
+    )
+
     def __init__(self, initial_money=0, level="containership"):
         self.level_name = level
         self.player = Player()
@@ -34,18 +56,29 @@ class Gameplay(GameState):
             self.group,
             self.tool_manager,
         )
+        self.traffic_manager = None
         
         self.level_meta = levels.LEVELS[level]
+        self.ambience_sound = None
+        self.boss_ending_started = False
+        self.traffic_ending_started = False
+        self.antarctica_ending_started = False
         
         #load ambience sound if existing
         self.ambience_sound = None
         if self.level_meta.AMBIENCE:
             self.ambience_sound = audio.play_sfx(self.level_meta.AMBIENCE, loops=-1, fade_ms=1000)
         
-        self.tilemap.zoom_to(4)
+        self.tilemap.zoom_to(0.85 if level == "traffic" else 4)
         
         spawnPoint = self.tilemap.get_object("Spawns", "PlayerSpawn")
         self.player.goto((spawnPoint.x, spawnPoint.y))
+        if level == "traffic":
+            self.traffic_manager = TrafficManager(
+                self.tilemap,
+                self.group,
+                self.player,
+            )
 
         self.tool_manager.spawn_tools_from_map()
 
@@ -58,6 +91,23 @@ class Gameplay(GameState):
             relative_rect=pygame.Rect((20, screen.get_screen_size()[1] - 45), (200 , 25)),
             manager=get_ui_manager(),
         )
+        self.boss_health_bar = None
+        self.boss_health_label = None
+        if self.enemy_manager.boss is not None:
+            screen_width = screen.get_screen_size()[0]
+            self.boss_health_label = pygame_gui.elements.UILabel(
+                relative_rect=pygame.Rect(
+                    (screen_width - 360) // 2, 18, 360, 28
+                ),
+                text="",
+                manager=get_ui_manager(),
+            )
+            self.boss_health_bar = pygame_gui.elements.UIProgressBar(
+                relative_rect=pygame.Rect(
+                    (screen_width - 400) // 2, 48, 400, 24
+                ),
+                manager=get_ui_manager(),
+            )
         screen_size = screen.get_screen_size()
         ammo_label_size = (300, 42)
         ammo_label_margin = 24
@@ -89,8 +139,12 @@ class Gameplay(GameState):
         self.completion_elapsed = 0
         self.completion_rewarded = False
         self.pause_menu_active = False
+        self.pause_page = "main"
         self.pause_menu_selected_index = 0
         self.pause_buttons = []
+        self.shop_message = ""
+        self.death_screen_active = False
+        self.continue_button = pygame.Rect(0, 0, 0, 0)
         self.tutorial_points = {
             name: point
             for name in (*self.level_meta.MESSAGES, self.level_meta.COMPLETION_TUTORIAL_NAME)
@@ -99,14 +153,32 @@ class Gameplay(GameState):
         self.interaction_feedback_font = pygame.font.Font(
             "assets/fonts/PixelifySans-Medium.ttf", 22
         )
+        self.dialogue_font = pygame.font.SysFont("serif", 25, italic=True)
+        self.dialogue_speaker_font = pygame.font.SysFont("serif", 18, bold=True)
+        self.dialogue_lines = self.level_meta.DIALOGUE
+        self.dialogue_index = 0
+        self.dialogue_active = bool(self.dialogue_lines)
+        self.dialogue_phase = 1 if self.dialogue_active else None
+        self.observed_boss_phase = (
+            self.enemy_manager.boss.phase
+            if self.enemy_manager.boss is not None
+            else None
+        )
+        self._update_boss_hud()
         self.reload_hint_font = pygame.font.Font(
             "assets/fonts/PixelifySans-Medium.ttf", 20
         )
 
     def exit(self):
+        if self.ambience_sound is not None:
+            self.ambience_sound.stop()
         self.stamina_bar.kill()
         self.health_bar.kill()
         self.ammo_label.kill()
+        if self.boss_health_bar is not None:
+            self.boss_health_bar.kill()
+        if self.boss_health_label is not None:
+            self.boss_health_label.kill()
         
         if self.ambience_sound:
             self.ambience_sound.stop()
@@ -115,11 +187,22 @@ class Gameplay(GameState):
         audio.stop_all()
     
     def update(self, dt, events):
-        if self.player.dead:
-            from states.main_menu import MainMenu
+        if self.dialogue_active:
+            self._update_dialogue(events)
+            return
 
-            state_manager.pop()
-            state_manager.push(MainMenu())
+        if self.player.dead:
+            if not self.death_screen_active:
+                self.death_screen_active = True
+                self.pause_menu_active = False
+                self.stamina_bar.hide()
+                self.health_bar.hide()
+                self.ammo_label.hide()
+                if self.boss_health_bar is not None:
+                    self.boss_health_bar.hide()
+                if self.boss_health_label is not None:
+                    self.boss_health_label.hide()
+            self._update_death_screen(events)
             return
 
         if self.pause_menu_active:
@@ -127,8 +210,16 @@ class Gameplay(GameState):
             return
 
         if self.completion_started:
-            self._update_completion(dt)
+            self._update_completion(dt, events)
             return
+
+        for event in events:
+            if event.type == pygame.KEYDOWN and event.key == pygame.K_ESCAPE:
+                self.pause_menu_active = True
+                self.pause_page = "main"
+                self.pause_menu_selected_index = 0
+                self._layout_pause_buttons(pygame.display.get_surface().get_size())
+                return
 
         if self.hint_active:
             if any(
@@ -156,7 +247,12 @@ class Gameplay(GameState):
             self.interaction_feedback = ""
 
         self.enemy_manager.update(dt)
-        self.player.update(dt, self.tilemap)
+        if self.traffic_manager is None:
+            self.player.update(dt, self.tilemap)
+        elif self.traffic_manager.update(dt):
+            self._start_traffic_ending()
+            return
+
         if self._update_tutorial_feedback() or self.completion_started:
             return
 
@@ -166,7 +262,18 @@ class Gameplay(GameState):
         self.health_bar.set_current_progress(self.player.get_health_percent() * 100.0)
         
         self.tool_manager.update(dt, self.player)
+        if self._check_boss_phase_dialogue():
+            return
+        if self._check_bossfight_cleared():
+            self._start_bossfight_ending()
+            return
+        if self.level_name == "antarctica" and any(
+            scientist.tased for scientist in self.enemy_manager.characters
+        ):
+            self._start_antarctica_ending()
+            return
         self._update_ammo_label()
+        self._update_boss_hud()
         
         self.tilemap.teleport_player_from_out_of_bounds(self.player)
         
@@ -186,7 +293,7 @@ class Gameplay(GameState):
                 self.interaction_feedback_timer = 2
             if (
                 event.type == pygame.KEYDOWN
-                and event.key in (pygame.K_RETURN, pygame.K_KP_ENTER)
+                and event.key == pygame.K_SPACE
                 and self._is_hint_nearby()
             ):
                 self.interaction_manager.try_interact()
@@ -204,6 +311,98 @@ class Gameplay(GameState):
                         self.interaction_manager.feedback_message
                     )
                     self.interaction_feedback_timer = 2
+
+    def _update_boss_hud(self):
+        boss = self.enemy_manager.boss
+        if (
+            boss is None
+            or self.boss_health_bar is None
+            or self.boss_health_label is None
+        ):
+            return
+
+        if boss.dead or getattr(boss, "allied", False):
+            self.boss_health_bar.hide()
+            self.boss_health_label.hide()
+            return
+
+        self.boss_health_bar.show()
+        self.boss_health_label.show()
+        self.boss_health_bar.set_current_progress(
+            boss.health / boss.max_health * 100.0
+        )
+        self.boss_health_label.set_text(
+            f"Agent X - Phase {boss.phase} - "
+            f"{int(boss.health)} / {int(boss.max_health)}"
+        )
+
+    def _check_bossfight_cleared(self):
+        boss = self.enemy_manager.boss
+        return (
+            self.level_name == "bossbattle"
+            and boss is not None
+            and boss.allied
+            and not self.boss_ending_started
+            and all(
+                enemy is boss or enemy.dead
+                for enemy in self.enemy_manager.enemies
+            )
+        )
+
+    def _start_bossfight_ending(self):
+        self.boss_ending_started = True
+        if self.ambience_sound is not None:
+            self.ambience_sound.stop()
+
+        from states.intro_video import IntroVideo
+
+        state_manager.push(
+            IntroVideo(
+                "assets/videos/bossfight_ending.mp4",
+                on_complete=self._complete_bossfight_mission,
+            )
+        )
+
+    def _start_traffic_ending(self):
+        if self.traffic_ending_started:
+            return
+        self.traffic_ending_started = True
+        if self.ambience_sound is not None:
+            self.ambience_sound.stop()
+
+        from states.intro_video import IntroVideo
+
+        state_manager.push(
+            IntroVideo(
+                "assets/videos/MI6_Defeated.mp4",
+                on_complete=self._complete_traffic_mission,
+            )
+        )
+
+    def _complete_traffic_mission(self):
+        self._start_completion()
+
+    def _start_antarctica_ending(self):
+        if self.antarctica_ending_started:
+            return
+        self.antarctica_ending_started = True
+        if self.ambience_sound is not None:
+            self.ambience_sound.stop()
+
+        from states.intro_video import IntroVideo
+
+        state_manager.push(
+            IntroVideo(
+                "assets/videos/AntarcticaLabEnding.mp4",
+                on_complete=self._complete_antarctica_mission,
+            )
+        )
+
+    def _complete_antarctica_mission(self):
+        self._start_completion()
+
+    def _complete_bossfight_mission(self):
+        self._start_completion()
 
     def _is_hint_nearby(self):
         nearest = self.interaction_manager.get_nearest_interaction()
@@ -243,7 +442,15 @@ class Gameplay(GameState):
             return True
         return False
 
-    def _update_completion(self, dt):
+    def _start_completion(self):
+        if self.completion_started:
+            return
+        self.completion_started = True
+        self.completion_elapsed = 0
+        self.completion_rewarded = False
+        self.interaction_feedback_timer = 0
+
+    def _update_completion(self, dt, events):
         self.completion_elapsed += dt
         if (
             self.completion_elapsed >=self.level_meta.COMPLETION_FADE_DURATION
@@ -252,14 +459,19 @@ class Gameplay(GameState):
             self.tool_manager.money += self.level_meta.COMPLETION_REWARD
             self.completion_rewarded = True
 
-        if self.completion_elapsed >= self.level_meta.COMPLETION_FADE_DURATION + self.level_meta.COMPLETION_MESSAGE_DURATION:
-            from states.main_menu import MainMenu
-            from core import game
-
-            self.stamina_bar.hide()
-            self.ammo_label.hide()
-            game.state_manager.pop()
-            game.state_manager.push(MainMenu(money=self.tool_manager.money))
+        if (
+            self.completion_elapsed
+            >= self.level_meta.COMPLETION_FADE_DURATION
+            + self.level_meta.COMPLETION_MESSAGE_DURATION
+            and any(
+                event.type == pygame.KEYDOWN
+                and event.key in (pygame.K_RETURN, pygame.K_KP_ENTER, pygame.K_SPACE)
+                for event in events
+            )
+        ):
+            state_manager.replace(
+                Gameplay(initial_money=self.tool_manager.money, level=self.level_name)
+            )
     
     def draw(self, screen, dt):
         render_world(
@@ -278,6 +490,8 @@ class Gameplay(GameState):
             self._draw_pause_menu(screen)
         if self.completion_started:
             self._draw_completion(screen)
+        if self.death_screen_active:
+            self._draw_death_screen(screen)
         if self.hint_active:
             self._draw_hint(screen)
         elif (
@@ -286,18 +500,135 @@ class Gameplay(GameState):
             and not self.completion_started
         ):
             self._draw_interaction_prompt(screen)
+        elif self._is_hint_nearby() and not self.tutorial_active:
+            self._draw_hint_prompt(screen)
+        if self.dialogue_active:
+            self._draw_dialogue(screen)
+
+    def _update_dialogue(self, events):
+        for event in events:
+            if event.type == pygame.KEYDOWN and event.key in (
+                pygame.K_SPACE,
+                pygame.K_RETURN,
+                pygame.K_KP_ENTER,
+            ):
+                if self.dialogue_index + 1 < len(self.dialogue_lines):
+                    self.dialogue_index += 1
+                else:
+                    self.dialogue_active = False
+                    completed_phase = self.dialogue_phase
+                    self.dialogue_phase = None
+                    if completed_phase == 4:
+                        self.enemy_manager.respawn_map_enemies()
+                return
+
+    def _check_boss_phase_dialogue(self):
+        boss = self.enemy_manager.boss
+        if boss is None or boss.phase == self.observed_boss_phase:
+            return False
+
+        self.observed_boss_phase = boss.phase
+        dialogue = self.level_meta.PHASE_DIALOGUES.get(boss.phase, ())
+        if not dialogue:
+            return False
+
+        self.dialogue_lines = dialogue
+        self.dialogue_index = 0
+        self.dialogue_active = True
+        self.dialogue_phase = boss.phase
+        self._update_boss_hud()
+        return True
+
+    def _draw_dialogue(self, screen):
+        speaker, message = self.dialogue_lines[self.dialogue_index]
+        panel_height = min(190, max(130, screen.get_height() // 3))
+        panel_top = screen.get_height() - panel_height
+        panel = pygame.Surface((screen.get_width(), panel_height), pygame.SRCALPHA)
+        panel.fill((5, 7, 11, 225))
+        screen.blit(panel, (0, panel_top))
+
+        portrait = None
+        if speaker == "AGENT X" and self.enemy_manager.boss is not None:
+            portrait = self.enemy_manager.boss.image
+        portrait_width = 0
+        if portrait is not None:
+            portrait_height = panel_height + 36
+            portrait_width = round(
+                portrait.get_width() * portrait_height / portrait.get_height()
+            )
+            portrait = pygame.transform.scale(
+                portrait, (portrait_width, portrait_height)
+            )
+            screen.blit(
+                portrait,
+                portrait.get_rect(bottomright=(screen.get_width() - 24, screen.get_height())),
+            )
+
+        left = 48
+        right = screen.get_width() - 48 - portrait_width
+        speaker_text = self.dialogue_speaker_font.render(
+            speaker, True, (190, 195, 205)
+        )
+        screen.blit(speaker_text, (left, panel_top + 15))
+
+        max_text_width = max(1, right - left)
+        lines = []
+        current_line = ""
+        for word in message.split():
+            candidate = f"{current_line} {word}".strip()
+            if (
+                current_line
+                and self.dialogue_font.size(candidate)[0] > max_text_width
+            ):
+                lines.append(current_line)
+                current_line = word
+            else:
+                current_line = candidate
+        if current_line:
+            lines.append(current_line)
+
+        line_height = self.dialogue_font.get_linesize()
+        for index, line in enumerate(lines):
+            rendered_line = self.dialogue_font.render(
+                line, True, (248, 246, 244)
+            )
+            screen.blit(rendered_line, (left, panel_top + 43 + index * line_height))
+
+        rule_y = screen.get_height() - 26
+        pygame.draw.line(screen, (205, 205, 205), (42, rule_y), (screen.get_width() - 42, rule_y), 2)
+        for x in (42, screen.get_width() - 42):
+            pygame.draw.polygon(
+                screen,
+                (220, 220, 220),
+                ((x, rule_y - 8), (x + 8, rule_y), (x, rule_y + 8), (x - 8, rule_y)),
+            )
+        center = screen.get_width() // 2
+        pygame.draw.polygon(
+            screen,
+            (220, 220, 220),
+            ((center - 8, rule_y - 4), (center + 8, rule_y - 4), (center, rule_y + 6)),
+        )
 
     def _update_pause_menu(self, events):
         for event in events:
             if event.type == pygame.KEYDOWN:
-                if event.key in (pygame.K_UP, pygame.K_w):
+                if self.pause_page == "settings" and event.key in (pygame.K_LEFT, pygame.K_a):
+                    audio.set_master_volume(audio.master_volume - 0.1)
+                elif self.pause_page == "settings" and event.key in (pygame.K_RIGHT, pygame.K_d):
+                    audio.set_master_volume(audio.master_volume + 0.1)
+                elif event.key in (pygame.K_UP, pygame.K_w):
                     self.pause_menu_selected_index = (self.pause_menu_selected_index - 1) % len(self.pause_buttons)
                 elif event.key in (pygame.K_DOWN, pygame.K_s):
                     self.pause_menu_selected_index = (self.pause_menu_selected_index + 1) % len(self.pause_buttons)
                 elif event.key in (pygame.K_RETURN, pygame.K_SPACE):
                     self._activate_pause_option(self.pause_menu_selected_index)
                 elif event.key == pygame.K_ESCAPE:
-                    self.pause_menu_active = False
+                    if self.pause_page == "main":
+                        self.pause_menu_active = False
+                    else:
+                        self.pause_page = "main"
+                        self.pause_menu_selected_index = 0
+                        self._layout_pause_buttons(pygame.display.get_surface().get_size())
             elif event.type == pygame.MOUSEMOTION:
                 for index, rect in enumerate(self.pause_buttons):
                     if rect.collidepoint(event.pos):
@@ -310,44 +641,260 @@ class Gameplay(GameState):
 
     def _layout_pause_buttons(self, screen_size):
         width, height = screen_size
-        button_width = min(330, width - 80)
-        button_height = 56
+        button_width = min(420, width - 80)
+        labels = self._pause_labels()
+        spacing = min(76, (height - 120) / max(1, len(labels) - 1))
+        button_height = min(56, spacing - 8)
         x = (width - button_width) // 2
-        start_y = max(180, height // 2 - 110)
+        start_y = max(30, (height - (len(labels) - 1) * spacing - button_height) / 2)
         self.pause_buttons = [
-            pygame.Rect(x, start_y + offset * 76, button_width, button_height)
-            for offset in range(3)
+            pygame.Rect(x, round(start_y + offset * spacing), button_width, button_height)
+            for offset in range(len(labels))
         ]
 
     def _activate_pause_option(self, index):
-        if index == 0:
-            self.pause_menu_active = False
+        if self.pause_page == "main":
+            if index == 0:
+                self.pause_menu_active = False
+            elif index == 1:
+                self.pause_page = "shop"
+                self.pause_menu_selected_index = 0
+            elif index == 2:
+                self.pause_page = "settings"
+                self.pause_menu_selected_index = 0
+            elif index == 3:
+                self.pause_page = "levels"
+                self.pause_menu_selected_index = 0
+            elif index == 4:
+                state_manager.replace(
+                    Gameplay(
+                        initial_money=self.tool_manager.money,
+                        level=self.level_name,
+                    )
+                )
+        elif self.pause_page == "shop":
+            if index == 0:
+                success = self.tool_manager.purchase_ammo()
+                self.shop_message = (
+                    "Ammo purchased." if success
+                    else "Not enough coins or inventory space."
+                )
+            elif index in (1, 2, 3):
+                from world.tools.pistol import Pistol
+
+                if index == 1:
+                    weapon = Pistol(self.player.rect.center)
+                    cost = 400
+                elif index == 2:
+                    weapon = Pistol(
+                        self.player.rect.center,
+                        name="Pistol+",
+                        shot_cooldown=settings.PISTOL_COOLDOWN / 2,
+                    )
+                    cost = 1000
+                else:
+                    weapon = Pistol(
+                        self.player.rect.center,
+                        name="Pistol+max",
+                        max_ammo=25,
+                        shot_cooldown=settings.PISTOL_COOLDOWN / 2,
+                    )
+                    cost = 5000
+                success = self.tool_manager.purchase_weapon(self.player, weapon, cost)
+                self.shop_message = (
+                    f"{weapon.name} purchased." if success
+                    else "Not enough coins or inventory space."
+                )
+            elif index in (4, 5, 6, 7):
+                if index == 4:
+                    from world.tools.healing import Healing
+
+                    success = self.tool_manager.purchase_stackable_tool(
+                        Healing((0, 0)), 150
+                    )
+                    name = "Healing"
+                elif index == 5:
+                    from world.tools.magic_powder import MagicPowder
+
+                    success = self.tool_manager.purchase_stackable_tool(
+                        MagicPowder((0, 0)), 400
+                    )
+                    name = "Magic Powder"
+                elif index == 6:
+                    success = self.tool_manager.purchase_energy()
+                    name = "Energy"
+                else:
+                    from world.tools.smoke_bomb import SmokeBomb
+
+                    success = self.tool_manager.purchase_stackable_tool(
+                        SmokeBomb((0, 0)), 200
+                    )
+                    name = "Smoke Bomb"
+                self.shop_message = (
+                    f"{name} purchased." if success
+                    else "Not enough coins, inventory space, or stack space."
+                )
+            else:
+                self.pause_page = "main"
+                self.pause_menu_selected_index = 0
+        elif self.pause_page == "levels":
+            if index < len(self.LEVEL_OPTIONS):
+                level_key, _ = self.LEVEL_OPTIONS[index]
+                state_manager.replace(
+                    Gameplay(
+                        initial_money=self.tool_manager.money,
+                        level=level_key,
+                    )
+                )
+            else:
+                self.pause_page = "main"
+                self.pause_menu_selected_index = 0
+        elif index == 0:
+            audio.set_master_volume(audio.master_volume - 0.1)
         elif index == 1:
-            state_manager.replace(Gameplay(initial_money=self.tool_manager.money, level=self.level_name))
-        elif index == 2:
-            from states.main_menu import MainMenu
-            state_manager.replace(MainMenu(money=self.tool_manager.money))
+            audio.set_master_volume(audio.master_volume + 0.1)
+        else:
+            self.pause_page = "main"
+            self.pause_menu_selected_index = 0
+
+        self._layout_pause_buttons(pygame.display.get_surface().get_size())
+
+    def _pause_labels(self):
+        if self.pause_page == "shop":
+            return (
+                "Ammo - 300 Coins",
+                "Pistol - 400 Coins",
+                "Pistol+ - 1000 Coins",
+                "Pistol+max - 5000 Coins",
+                "Healing - 150 Coins",
+                "Magic Powder - 400 Coins",
+                "Energy - 150 Coins",
+                "Smoke Bomb - 200 Coins",
+                "Back",
+            )
+        if self.pause_page == "levels":
+            return tuple(label for _, label in self.LEVEL_OPTIONS) + ("Back",)
+        if self.pause_page == "settings":
+            return ("Volume -", "Volume +", "Back")
+        return ("Resume", "Shop", "Settings", "Levels", "Restart Level")
 
     def _draw_pause_menu(self, screen):
         overlay = pygame.Surface(screen.get_size(), pygame.SRCALPHA)
         overlay.fill((0, 0, 0, 180))
         screen.blit(overlay, (0, 0))
 
-        title = self.interaction_feedback_font.render("Pause", True, (255, 255, 255))
+        title_text = {
+            "main": "Pause",
+            "shop": "Shop",
+            "settings": "Settings",
+            "levels": "Select Level",
+        }[
+            self.pause_page
+        ]
+        title = self.interaction_feedback_font.render(title_text, True, (255, 255, 255))
         screen.blit(title, title.get_rect(center=(screen.get_width() // 2, 120)))
+
+        if self.pause_page == "shop":
+            money = self.money_font.render(
+                f"Coins: {self.tool_manager.money}", True, (255, 219, 88)
+            )
+            screen.blit(money, money.get_rect(center=(screen.get_width() // 2, 165)))
+        elif self.pause_page == "settings":
+            volume = self.money_font.render(
+                f"Volume: {round(audio.master_volume * 100)}%",
+                True,
+                (255, 219, 88),
+            )
+            screen.blit(volume, volume.get_rect(center=(screen.get_width() // 2, 165)))
 
         for index, rect in enumerate(self.pause_buttons):
             selected = index == self.pause_menu_selected_index
             color = (230, 181, 76) if selected else (235, 235, 235)
             pygame.draw.rect(screen, (35, 40, 48, 220) if selected else (18, 22, 28, 220), rect, border_radius=6)
             pygame.draw.rect(screen, color, rect, 3 if selected else 1, border_radius=6)
-            label = self.small_font.render(
-                ["Resume", "Restart Level", "Main Menu"][index],
-                True,
-                color,
-            )
+            label = self.small_font.render(self._pause_labels()[index], True, color)
             screen.blit(label, label.get_rect(center=rect.center))
+        if self.pause_page == "shop" and self.shop_message:
+            message = self.interaction_feedback_font.render(
+                self.shop_message, True, (255, 255, 255)
+            )
+            screen.blit(
+                message,
+                message.get_rect(
+                    center=(screen.get_width() // 2, screen.get_height() - 55)
+                ),
+            )
 
+    def _update_death_screen(self, events):
+        screen = pygame.display.get_surface()
+        self.continue_button = pygame.Rect(
+            (screen.get_width() - 320) // 2,
+            screen.get_height() // 2 + 60,
+            320,
+            60,
+        )
+        for event in events:
+            if event.type == pygame.KEYDOWN and event.key in (
+                pygame.K_RETURN,
+                pygame.K_KP_ENTER,
+                pygame.K_SPACE,
+            ):
+                self._continue_after_death()
+            elif (
+                event.type == pygame.MOUSEBUTTONDOWN
+                and event.button == 1
+                and self.continue_button.collidepoint(event.pos)
+            ):
+                self._continue_after_death()
+
+    def _continue_after_death(self):
+        state_manager.replace(
+            Gameplay(initial_money=self.tool_manager.money, level=self.level_name)
+        )
+
+    def _draw_death_screen(self, screen):
+        overlay = pygame.Surface(screen.get_size(), pygame.SRCALPHA)
+        overlay.fill((0, 0, 0, 220))
+        screen.blit(overlay, (0, 0))
+        title = self.interaction_feedback_font.render(
+            "You are dead", True, (255, 255, 255)
+        )
+        screen.blit(
+            title,
+            title.get_rect(
+                center=(screen.get_width() // 2, screen.get_height() // 2 - 45)
+            ),
+        )
+        pygame.draw.rect(screen, (35, 40, 48), self.continue_button, border_radius=6)
+        pygame.draw.rect(
+            screen, (230, 181, 76), self.continue_button, 2, border_radius=6
+        )
+        label = self.small_font.render("Continue", True, (255, 255, 255))
+        screen.blit(label, label.get_rect(center=self.continue_button.center))
+
+    def _draw_hint_prompt(self, screen):
+        text = self.interaction_feedback_font.render(
+            "Press SPACE to read.", True, (255, 255, 255)
+        )
+        for index, prompt in enumerate(prompts):
+            rendered_prompt = self.interaction_feedback_font.render(
+                prompt, True, (255, 255, 255)
+            )
+            text.blit(rendered_prompt, (0, index * line_height))
+
+        padding = 16
+        panel = pygame.Surface(
+            (text.get_width() + padding * 2, text.get_height() + 16),
+            pygame.SRCALPHA,
+        )
+        pygame.draw.rect(panel, (20, 25, 29, 225), panel.get_rect(), border_radius=5)
+        pygame.draw.rect(panel, (95, 205, 145), panel.get_rect(), 2, border_radius=5)
+        panel_rect = panel.get_rect(
+            midbottom=(screen.get_width() // 2, screen.get_height() - 32)
+        )
+        screen.blit(panel, panel_rect)
+        screen.blit(text, text.get_rect(center=panel_rect.center))
+        
     def _draw_interaction_prompt(self, screen):
         prompts = []
         interaction = self.interaction_manager.get_nearest_interaction()
@@ -445,6 +992,19 @@ class Gameplay(GameState):
                     center=(screen.get_width() // 2, screen.get_height() // 2 + 48)
                 ),
             )
+            if self.completion_elapsed >= (
+                self.level_meta.COMPLETION_FADE_DURATION
+                + self.level_meta.COMPLETION_MESSAGE_DURATION
+            ):
+                prompt = self.small_font.render(
+                    "Press ENTER to replay this level", True, (255, 255, 255)
+                )
+                screen.blit(
+                    prompt,
+                    prompt.get_rect(
+                        center=(screen.get_width() // 2, screen.get_height() // 2 + 100)
+                    ),
+                )
 
     def _draw_money_counter(self, screen):
         money_text = self.money_font.render(f"$ {self.tool_manager.money}", True, (255, 219, 88))

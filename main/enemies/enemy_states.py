@@ -30,15 +30,14 @@ class PatrolState(EntityState):
 class ChaseState(EntityState):
     def enter(self, enemy):
         enemy.player_lost_timer = 0
-        
         self.last_fire_time = -10000
         self.accumulated = 0
-        
-        self.last_known_plr_position = None
+        self.target = None
+        self.last_known_target_position = None
         self.path = []
         self.path_index = 0
         self.repath_timer = 0
-        self.planned_player_position = None
+        self.planned_target_position = None
 
     def update(self, enemy: "Enemy", dt):
         self.accumulated += dt
@@ -46,18 +45,27 @@ class ChaseState(EntityState):
         if enemy.is_stunned():
             return
 
-        player = globs.get("player")
-        if player is None:
-            return
-
-        if enemy.perception.has_line_of_sight_to_player():
+        targets = enemy.perception.visible_targets()
+        if targets:
+            target = min(
+                targets,
+                key=lambda candidate: enemy.perception.center_of(
+                    enemy
+                ).distance_squared_to(
+                    enemy.perception.center_of(candidate)
+                ),
+            )
             enemy.player_lost_timer = 0
-            self.last_known_plr_position = pygame.Vector2(player.pos)
-            
-            if self.accumulated - self.last_fire_time > settings.ENEMY_DEFAULT_FIRE_COOLDOWN and enemy.tool.can_fire:
-                enemy.fire_tool()
+            self.target = target
+            self.last_known_target_position = pygame.Vector2(target.pos)
+
+            if (
+                enemy.tool is not None
+                and self.accumulated - self.last_fire_time > enemy.fire_cooldown
+                and enemy.tool.can_fire
+            ):
+                enemy.fire_tool(target)
                 self.last_fire_time = self.accumulated
-            
         else:
             enemy.player_lost_timer += dt
 
@@ -65,7 +73,7 @@ class ChaseState(EntityState):
                 enemy.change_state(PatrolState() if enemy.path else IdleState())
                 return
 
-        if self.last_known_plr_position is None:
+        if self.last_known_target_position is None:
             return
 
         self.repath_timer -= dt
@@ -83,11 +91,11 @@ class ChaseState(EntityState):
         ):
             self.path = enemy.perception.tilemap.find_path(
                 enemy.pos,
-                self.last_known_plr_position,
+                self.last_known_target_position,
                 enemy.hitbox.size,
             )
             self.path_index = 0
-            self.planned_player_position = self.last_known_plr_position.copy()
+            self.planned_target_position = self.last_known_target_position.copy()
             self.repath_timer = 0.35
 
         if self.path and self.path_index < len(self.path):

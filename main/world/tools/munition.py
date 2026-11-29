@@ -8,9 +8,10 @@ class Munition(Tools):
 
     def __init__(self, position):
         super().__init__()
-        self.name = "Munition"
+        self.name = "Ammo"
         self.refill_tool_name = "Pistol"
         self.refill_amount = 50
+        self.amount = self.refill_amount
         self.state = "ready"
         self.sprite = pygame.sprite.Sprite()
         texture = load_tool_texture("munition", size=(30, 22))
