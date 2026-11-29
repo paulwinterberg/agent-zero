@@ -38,7 +38,10 @@ class EnemyManager:
                     (spawn["rect"].left, spawn["rect"].top),
                     path,
                     tool_manager=self.tool_manager,
-                    groupId=spawn["properties"].get("EnemyGroup", None)
+                    groupId=spawn["properties"].get("EnemyGroup", None),
+                    cant_move=self._property_is_true(
+                        spawn["properties"].get("CantMove")
+                    ),
                 )
             self._add_enemy(enemy)
 
@@ -75,6 +78,9 @@ class EnemyManager:
                 self.get_enemy_path(spawn["name"]),
                 tool_manager=self.tool_manager,
                 groupId=spawn["properties"].get("EnemyGroup"),
+                cant_move=self._property_is_true(
+                    spawn["properties"].get("CantMove")
+                ),
             )
             self._add_enemy(enemy)
 
@@ -84,6 +90,7 @@ class EnemyManager:
             extra_enemy = Enemy(
                 (enemy.hitbox.centerx + offset, enemy.hitbox.centery),
                 tool_manager=self.tool_manager,
+                cant_move=enemy.cant_move,
             )
             self._add_enemy(extra_enemy)
 
@@ -144,6 +151,12 @@ class EnemyManager:
             path_index += 1
 
         return path_markers if len(path_markers) > 0 else None
+
+    @staticmethod
+    def _property_is_true(value):
+        if isinstance(value, str):
+            return value.strip().lower() in ("true", "1", "yes", "on")
+        return bool(value)
     
     def update(self, dt):
         for enemy in tuple(self.enemies):

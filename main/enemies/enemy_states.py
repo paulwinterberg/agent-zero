@@ -37,7 +37,7 @@ class ChaseState(EntityState):
         self.path = []
         self.path_index = 0
         self.repath_timer = 0
-        self.planned_target_position = None
+        self.planned_player_position = None
 
     def update(self, enemy: "Enemy", dt):
         self.accumulated += dt
@@ -79,7 +79,7 @@ class ChaseState(EntityState):
         self.repath_timer -= dt
         player_moved = (
             self.planned_player_position is None
-            or self.planned_player_position.distance_squared_to(self.last_known_plr_position) >= 32 ** 2
+            or self.planned_player_position.distance_squared_to(self.last_known_target_position) >= 32 ** 2
         )
         path_finished_early = (
             self.path_index >= len(self.path)
@@ -95,7 +95,7 @@ class ChaseState(EntityState):
                 enemy.hitbox.size,
             )
             self.path_index = 0
-            self.planned_target_position = self.last_known_target_position.copy()
+            self.planned_player_position = self.last_known_target_position.copy()
             self.repath_timer = 0.35
 
         if self.path and self.path_index < len(self.path):

@@ -1,3 +1,5 @@
+import random
+
 import pygame
 import settings
 import core.state_manager as state_manager
@@ -80,10 +82,27 @@ class Enemy(pygame.sprite.Sprite):
         target = target or globs.get("player")
         if target is None:
             return
-        
+
+        position = self.perception.center_of(self)
+        target_position = self.perception.center_of(target)
+        if (
+            random.random() >= settings.ENEMY_AIM_ACCURACY
+            and target_position != position
+        ):
+            direction = target_position - position
+            perpendicular = pygame.Vector2(-direction.y, direction.x).normalize()
+            target_hitbox = getattr(target, "hitbox", None)
+            if target_hitbox is None:
+                target_hitbox = target.rect
+            miss_distance = (
+                abs(perpendicular.x) * (target_hitbox.width / 2 + 5)
+                + abs(perpendicular.y) * (target_hitbox.height / 2 + 5)
+            ) * 1.25
+            target_position += perpendicular * miss_distance * random.choice((-1, 1))
+
         projectile = self.tool.fire(
-            self.perception.center_of(self),
-            self.perception.center_of(target),
+            position,
+            target_position,
             globs.get("tilemap"),
         )
         self.tool_manager.add_projectile(projectile, self)
