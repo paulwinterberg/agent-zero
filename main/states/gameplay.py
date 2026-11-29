@@ -187,7 +187,6 @@ class Gameplay(GameState):
         audio.stop_all()
     
     def update(self, dt, events):
-        print("Update", dt)
         if self.dialogue_active:
             self._update_dialogue(events)
             return
