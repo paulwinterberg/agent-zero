@@ -282,6 +282,23 @@ class Gameplay(GameState):
             handled = self.tool_manager.handle_event(event, self.player)
             if (
                 event.type == pygame.KEYDOWN
+                and event.key == settings.TOOL_PICKUP
+                and self.tool_manager.nearby_tools
+            ):
+                pickup = self.tool_manager.nearby_tools[0]
+                if handled:
+                    self.interaction_feedback = f"Picked up {pickup.name}."
+                elif len(self.tool_manager.inventory) >= self.tool_manager.max_inventory_slots:
+                    self.interaction_feedback = "Inventory full."
+                elif getattr(pickup, "refill_tool_name", None):
+                    self.interaction_feedback = (
+                        f"Equip {pickup.refill_tool_name} to collect this."
+                    )
+                else:
+                    self.interaction_feedback = f"Can't pick up {pickup.name} right now."
+                self.interaction_feedback_timer = 2
+            if (
+                event.type == pygame.KEYDOWN
                 and event.key == settings.TOOL_RELOAD
                 and held_tool
                 and getattr(held_tool, "reload_item_name", None)
@@ -402,7 +419,13 @@ class Gameplay(GameState):
         self._start_completion()
 
     def _complete_bossfight_mission(self):
-        self._start_completion()
+        state_manager.pop()
+        state_manager.replace(
+            Gameplay(
+                initial_money=self.tool_manager.money,
+                level="traffic",
+            )
+        )
 
     def _is_hint_nearby(self):
         nearest = self.interaction_manager.get_nearest_interaction()
@@ -484,8 +507,6 @@ class Gameplay(GameState):
         self._draw_reload_hint(screen)
         if self.tool_manager.weapon_wheel_open:
             self._draw_weapon_wheel(screen)
-        if self.interaction_feedback_timer > 0:
-            self._draw_interaction_feedback(screen)
         if self.pause_menu_active:
             self._draw_pause_menu(screen)
         if self.completion_started:
@@ -499,7 +520,14 @@ class Gameplay(GameState):
             and not self.pause_menu_active
             and not self.completion_started
         ):
-            self._draw_interaction_prompt(screen)
+            prompt_rect = self._draw_interaction_prompt(screen)
+            if self.interaction_feedback_timer > 0:
+                feedback_bottom = (
+                    prompt_rect.top - 8
+                    if prompt_rect is not None
+                    else screen.get_height() - 32
+                )
+                self._draw_interaction_feedback(screen, feedback_bottom)
         elif self._is_hint_nearby() and not self.tutorial_active:
             self._draw_hint_prompt(screen)
         if self.dialogue_active:
@@ -910,7 +938,7 @@ class Gameplay(GameState):
             prompts.append(f"Press [{key}] to pick up {tool.name or 'item'}")
 
         if not prompts:
-            return
+            return None
 
         line_height = self.interaction_feedback_font.get_linesize()
         text = pygame.Surface(
@@ -938,6 +966,7 @@ class Gameplay(GameState):
         )
         screen.blit(panel, panel_rect)
         screen.blit(text, text.get_rect(center=panel_rect.center))
+        return panel_rect
 
     def _draw_hint(self, screen):
         overlay = pygame.Surface(screen.get_size(), pygame.SRCALPHA)
@@ -1015,7 +1044,7 @@ class Gameplay(GameState):
         screen.blit(panel, panel_rect)
         screen.blit(money_text, money_text.get_rect(center=panel_rect.center))
 
-    def _draw_interaction_feedback(self, screen):
+    def _draw_interaction_feedback(self, screen, bottom=None):
         max_text_width = max(1, min(900, screen.get_width() - 64))
         lines = []
         current_line = ""
@@ -1053,15 +1082,18 @@ class Gameplay(GameState):
         pygame.draw.rect(
             panel, (20, 25, 29, 225), panel.get_rect(), border_radius=5
         )
-        if "verschlossen" in self.interaction_feedback:
+        if "locked" in self.interaction_feedback.casefold():
             accent = (240, 180, 75)
-        elif self.interaction_feedback == "No ammo":
+        elif self.interaction_feedback == "No ammo" or "full" in self.interaction_feedback.casefold():
             accent = (220, 85, 85)
         else:
             accent = (95, 205, 145)
         pygame.draw.rect(panel, accent, panel.get_rect(), 2, border_radius=5)
         panel_rect = panel.get_rect(
-            midbottom=(screen.get_width() // 2, screen.get_height() - 32)
+            midbottom=(
+                screen.get_width() // 2,
+                screen.get_height() - 32 if bottom is None else bottom,
+            )
         )
         screen.blit(panel, panel_rect)
         screen.blit(text, text.get_rect(center=panel_rect.center))
