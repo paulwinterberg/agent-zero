@@ -382,26 +382,15 @@ class MissionToolManager:
                 return True
         if len(self.inventory) >= self.max_inventory_slots:
             return False
-
-        if tool.stackable:
-            count = getattr(tool, "anzahl", getattr(tool, "amount", 1))
-            count = min(count, tool.max_anzahl)
-            tool.anzahl = count
-            tool.amount = count
-            if not tool.on_interact():
-                return False
-        elif tool.on_interact():
+        
+        if tool.on_interact():
+            tool.is_enemy = False
             slot = len(self.inventory)
             self.inventory.append(tool)
             self.set_active_slot(slot, player)
             return True
         else:
             return False
-
-        slot = len(self.inventory)
-        self.inventory.append(tool)
-        self.set_active_slot(slot, player)
-        return True
 
     def collect_refill(self, refill):
         """Nimmt ein Munitions- oder Energy-Pickup auf."""

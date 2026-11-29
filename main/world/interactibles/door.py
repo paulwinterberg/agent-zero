@@ -7,6 +7,7 @@ from world.interactibles.interactible import Interactible
 
 class Door(Interactible):
     PUZZLE_DOOR_NAMES = ("IronDoor2", "IronDoor3", "IronDoor4")
+    HITBOX_HEIGHT = 5
 
     def __init__(self):
         super().__init__()
@@ -40,6 +41,8 @@ class Door(Interactible):
                     for piece in self._subtract_rect(rect, self.bounds)
                 ]
                 self.upper_collision = upper_collision
+                bottom_collision.top = bottom_collision.bottom - self.HITBOX_HEIGHT
+                self.collision_rects = [bottom_collision]
             self._sync_collision_state()
 
     @staticmethod

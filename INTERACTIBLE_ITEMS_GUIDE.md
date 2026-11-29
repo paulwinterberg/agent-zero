@@ -93,13 +93,14 @@ class InteractionManager:
         self.interaction_range = 50  # In Pixeln - hier ändern!
 ```
 
-## Visuelles Feedback (optional)
+## Visuelles Feedback
 
-Um dem Spieler zu zeigen, welche Objekte interaktiv sind:
-
-1. In der `render_world` Funktion kannst du den nächsten Interaktionsziele anzeigen
-2. Ein UI-Element "Press F to interact" rendern
-3. Eine Highlight-Box um interaktive Objekte zeichnen
+Das Spiel zeigt automatisch am unteren Bildschirmrand einen Hinweis, sobald ein
+interaktives Objekt in Reichweite ist. Für die meisten Objekte erscheint
+**Press [F] to interact**. Hinweise verwenden **Press [ENTER] to read**, da sie
+mit Enter geöffnet werden. Der Hinweis verschwindet, sobald kein interaktives
+Objekt mehr in Reichweite ist. Liegt zusätzlich ein aufnehmbares Item in
+Reichweite, wird auch **Press [E] to pick up [Item]** angezeigt.
 
 ## IronDoor-Schalterrätsel
 
@@ -133,6 +134,20 @@ Türfläche ausgespart; außerhalb bleibt die Ebene aktiv.
 - ✓ Drücke **F** während der Spieler nah am Objekt ist (≤50 Pixel)
 - ✓ Schaue in der Konsole ob der Name ausgegeben wird
 - ✓ Überprüfe den Abstand mit `self.interaction_manager.interaction_range`
+
+## Interactible zur Laufzeit deaktivieren
+
+Eine Interactible-Instanz lässt sich zur Laufzeit deaktivieren und wieder
+aktivieren. Deaktivierte Objekte können nicht ausgelöst werden und zeigen
+keinen Interaktionshinweis:
+
+```python
+interactible = self.interaction_manager.get_interactible_instance("Chest_Gold")
+if interactible:
+    interactible.set_enabled(False)
+    # Später bei Bedarf wieder aktivieren:
+    interactible.set_enabled(True)
+```
 
 ### Mehrere Objekte gruppieren
 Objekte mit dem **gleichen Namen** werden als ein Objekt behandelt - perfekt für:
