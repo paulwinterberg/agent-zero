@@ -73,10 +73,32 @@ class TestLevel(Level):
     MESSAGES = {}
 
 class AntarcticaLevel(Level):
-    MESSAGES = {}
+    MESSAGES = {
+        "AntarcticaStart": (
+            "Your mission is to locate Dr. Edward Frost inside the research facility. "
+            "Find his laboratory and bring him in for questioning. Do not let him escape. "
+            "Good luck, Agent 0."
+        ),
+        "AgentXhint": (
+            "You shouldn't be here, Agent. Some things are better left undiscovered. "
+            "Be careful who you trust... and think twice before following your orders. "
+            "You still have time to turn back. -AgentX"
+        ),
+        "Siencentist": (
+            "Dr. Frost has been located. Use your taser to incapacitate him and secure "
+            "the scientist. Once he is secured, place the MI6 device inside the "
+            "laboratory to destroy the research. Don't let him escape. Complete your "
+            "objectives and get out of there!"
+        ),
+    }
 
 class TrafficLevel(Level):
-    MESSAGES = {}
+    MESSAGES = {
+        "TrafficStart": (
+            "You are being chased by 2 enemy cars. Make it safely to MI6 Headquarters. "
+            "Then park the car in the underground parking area and activate the bomb."
+        ),
+    }
     AMBIENCE = "storegraphic-traffic-in-city-309236.mp3"
 
 class BossBattleLevel(Level):

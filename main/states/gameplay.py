@@ -61,6 +61,7 @@ class Gameplay(GameState):
         self.ambience_sound = None
         self.boss_ending_started = False
         self.traffic_ending_started = False
+        self.antarctica_ending_started = False
         
         #load ambience sound if existing
         if self.level_meta.AMBIENCE:
@@ -255,7 +256,7 @@ class Gameplay(GameState):
         if self.level_name == "antarctica" and any(
             scientist.tased for scientist in self.enemy_manager.characters
         ):
-            self._start_completion()
+            self._start_antarctica_ending()
             return
         self._update_ammo_label()
         self._update_boss_hud()
@@ -351,6 +352,25 @@ class Gameplay(GameState):
         )
 
     def _complete_traffic_mission(self):
+        self._start_completion()
+
+    def _start_antarctica_ending(self):
+        if self.antarctica_ending_started:
+            return
+        self.antarctica_ending_started = True
+        if self.ambience_sound is not None:
+            self.ambience_sound.stop()
+
+        from states.intro_video import IntroVideo
+
+        state_manager.push(
+            IntroVideo(
+                "assets/videos/AntarcticaLabEnding.mp4",
+                on_complete=self._complete_antarctica_mission,
+            )
+        )
+
+    def _complete_antarctica_mission(self):
         self._start_completion()
 
     def _complete_bossfight_mission(self):
