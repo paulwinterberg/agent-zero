@@ -947,7 +947,7 @@
   <object id="1323" name="Car1" x="248.485" y="239.394">
    <point/>
   </object>
-  <object id="1325" name="PlayerSpawn" x="6172.73" y="154.545">
+  <object id="1325" name="PlayerSpawn" x="5881.4" y="161.878">
    <point/>
   </object>
   <object id="1326" name="EnemyCar" x="6345.45" y="90.9091">
@@ -960,10 +960,10 @@
  <objectgroup id="17" name="Paths"/>
  <objectgroup id="10" name="Collisions"/>
  <objectgroup id="19" name="Tutorial">
-  <object id="1324" name="TrafficEnd" x="69.697" y="151.515">
+  <object id="1324" name="TrafficEnd" x="51.5152" y="157.576">
    <point/>
   </object>
-  <object id="1328" name="TrafficStart" x="6121.21" y="157.576">
+  <object id="1328" name="TrafficStart" x="5856.54" y="162.243">
    <point/>
   </object>
  </objectgroup>
