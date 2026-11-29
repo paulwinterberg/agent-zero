@@ -253,7 +253,6 @@ class Gameplay(GameState):
             self._start_traffic_ending()
             return
 
-        self.player.update(dt, self.tilemap)
         if self._update_tutorial_feedback() or self.completion_started:
             return
 
