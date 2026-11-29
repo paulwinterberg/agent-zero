@@ -34,8 +34,6 @@ class Perception:
         return [target for target in self.targets() if self.can_see_target(target)]
 
     def center_of(self, target):
-        if target is self.player:
-            return pygame.Vector2(target.rect.center)
         return pygame.Vector2(getattr(target, "hitbox", target.rect).center)
 
     def can_see_target(self, target) -> bool:

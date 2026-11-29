@@ -328,10 +328,7 @@ class MissionToolManager:
 
         self.inventory.pop(self.active_slot)
         tool.drop(player.rect.center)
-        self.sprite_group.add(
-            tool.sprite,
-            layer=self.tilemap.y_sort_layer(tool.sprite.rect.bottom),
-        )
+        self.add_tool(tool)
         self.active_slot = min(self.active_slot, max(0, len(self.inventory) - 1))
         self.selected_slot = self.active_slot
         if self.current_tool:
