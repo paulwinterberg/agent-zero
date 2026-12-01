@@ -1,3 +1,5 @@
+import random
+
 import pygame
 import settings
 import core.state_manager as state_manager
@@ -5,29 +7,44 @@ import core.state_manager as state_manager
 
 from globals import globs
 from settings import ENEMY_DEFAULT_SPEED #pixels/sec
+from entities.character_sprite import load_character_frame
 from enemies.perception import Perception
 from enemies.enemy_states import EntityState, IdleState, PatrolState, ChaseState
 from world.tools.registry import tool_name_to_class_map
 
 class Enemy(pygame.sprite.Sprite):
-    def __init__(self, pos=(0,0), path: list = None, tool_manager=None, groupId=""):
+    def __init__(
+        self, pos=(0, 0), path: list | None = None, tool_manager=None, groupId="",
+        cant_move: bool = False,
+    ):
         super().__init__()
 
-        self.image = pygame.Surface((32, 32), pygame.SRCALPHA)
-        self.image.fill((0, 0, 0))
-        self.rect = self.image.get_rect(center=pos)
+        spawn_rect = pygame.Rect(0, 0, 32, 32)
+        spawn_rect.center = pos
+        self.hitbox = pygame.Rect(0, 0, 32, settings.ENEMY_HITBOX_HEIGHT)
+        self.hitbox.midbottom = spawn_rect.midbottom
+        self.previous_hitbox = self.hitbox.copy()
+        self.pos = pygame.math.Vector2(self.hitbox.midbottom)
+
+        self.image = load_character_frame(
+            "enemys.png",
+            (48, 80),
+            (48, 64),
+            frame_origin=(104, 0),
+        )
+        self.base_image = self.image.copy()
+        self.rect = self.image.get_rect(midbottom=self.hitbox.midbottom)
 
         self.health = settings.ENEMY_DEFAULT_HEALTH
+        self.max_health = self.health
+        self.fire_cooldown = settings.ENEMY_DEFAULT_FIRE_COOLDOWN
         self.dead = False
         self.stun_time = 0.0
         self.see_player_timer = 0.0
 
-        self.hitbox = pygame.Rect(0, 0, 32, settings.ENEMY_HITBOX_HEIGHT)
-        self.hitbox.midbottom = self.rect.midbottom
-        self.pos = pygame.math.Vector2(self.hitbox.midbottom)
-        
         self.groupId = groupId
         self.group = [self]
+        self.cant_move = cant_move
 
         self.path = path
         self.tool_manager = tool_manager
@@ -46,22 +63,46 @@ class Enemy(pygame.sprite.Sprite):
         if self.tool_manager is None or settings.ENEMY_DEFAULT_TOOL is None:
             return
 
-        self.tool = tool_name_to_class_map.get(settings.ENEMY_DEFAULT_TOOL)(self.rect.center)
+        self.tool = tool_name_to_class_map.get(settings.ENEMY_DEFAULT_TOOL)(
+            self.hitbox.center
+        )
         self.tool.is_enemy = True
         self.tool_manager.add_tool(self.tool)
         self.tool.on_interact()
         held_sprite = self.tool.create_held_sprite()
         self.tool_manager.sprite_group.add(
             held_sprite,
-            layer=self.tool_manager.tilemap.y_sort_layer(self.rect.bottom),
+            layer=self.tool_manager.tilemap.y_sort_layer(self.hitbox.bottom),
         )
         
-    def fire_tool(self):
-        if not self.tool.can_fire: return
-        
+    def fire_tool(self, target=None):
+        if self.tool is None or not self.tool.can_fire:
+            return
+
+        target = target or globs.get("player")
+        if target is None:
+            return
+
+        position = self.perception.center_of(self)
+        target_position = self.perception.center_of(target)
+        if (
+            random.random() >= settings.ENEMY_AIM_ACCURACY
+            and target_position != position
+        ):
+            direction = target_position - position
+            perpendicular = pygame.Vector2(-direction.y, direction.x).normalize()
+            target_hitbox = getattr(target, "hitbox", None)
+            if target_hitbox is None:
+                target_hitbox = target.rect
+            miss_distance = (
+                abs(perpendicular.x) * (target_hitbox.width / 2 + 5)
+                + abs(perpendicular.y) * (target_hitbox.height / 2 + 5)
+            ) * 1.25
+            target_position += perpendicular * miss_distance * random.choice((-1, 1))
+
         projectile = self.tool.fire(
-            self.rect.center,
-            globs.get("player").hitbox.center,
+            position,
+            target_position,
             globs.get("tilemap"),
         )
         self.tool_manager.add_projectile(projectile, self)
@@ -87,8 +128,10 @@ class Enemy(pygame.sprite.Sprite):
 
         self.dead = True
         self.image = pygame.Surface((0, 0), pygame.SRCALPHA)
+        if self.tool_manager is not None:
+            self.tool_manager.money += 50
         if self.tool is not None and self.tool_manager is not None:
-            self.tool.drop(self.rect.center)
+            self.tool.drop(self.perception.center_of(self))
             self.tool_manager.add_tool(self.tool)
 
     def stun(self, amount_time: float = 2.0):
@@ -101,6 +144,9 @@ class Enemy(pygame.sprite.Sprite):
         self.pos = pygame.math.Vector2(pos)
 
     def move_towards(self, target: pygame.math.Vector2 | tuple[float, float], dt) -> bool:
+        if self.cant_move:
+            return False
+
         target = pygame.math.Vector2(target)
         offset = target - self.pos
         distance = offset.length()
@@ -140,27 +186,28 @@ class Enemy(pygame.sprite.Sprite):
         self.image.blit(marker, (11, 0))
 
     def update(self, dt):
+        self.previous_hitbox = self.hitbox.copy()
         if self.dead:
             return
 
         if self.stun_time > 0:
             self.stun_time = max(0, self.stun_time - dt)
 
-        if self.see_player_timer > settings.ENEMY_PLAYER_SPOT_TIME and self.state.__class__ != ChaseState:
+        self.image = self.base_image.copy()
+        visible_targets = self.perception.visible_targets()
+        if (
+            visible_targets
+            and self.see_player_timer > settings.ENEMY_PLAYER_SPOT_TIME
+            and self.state.__class__ != ChaseState
+        ):
             for enemy in self.group:
                 enemy.change_state(ChaseState())
 
-        sees_player = self.perception.can_see_player()
-        if sees_player and not self.is_stunned():
+        if visible_targets and not self.is_stunned():
             self._draw_exclamation_mark()
-
-            if sees_player:
-                self.see_player_timer += dt
-            else:
-                self.see_player_timer = max(0, self.see_player_timer - dt)
-    
+            self.see_player_timer += dt
         else:
-            self.image.fill((0, 0, 0))
+            self.see_player_timer = max(0, self.see_player_timer - dt)
 
         self.state.update(self, dt)
         self._update_held_tool()
@@ -173,19 +220,24 @@ class Enemy(pygame.sprite.Sprite):
         ):
             return
 
-        player = self.perception.player
+        target = getattr(self.state, "target", None)
+        if target is None:
+            target = self.perception.player
         direction = pygame.Vector2(1, 0)
-        if player is not None:
-            direction = pygame.Vector2(player.rect.center) - self.rect.center
+        if target is not None:
+            direction = (
+                self.perception.center_of(target)
+                - self.perception.center_of(self)
+            )
             if direction.length_squared() > 0:
                 direction = direction.normalize()
             else:
                 direction = pygame.Vector2(1, 0)
 
         self.tool.held_sprite.rect.center = (
-            pygame.Vector2(self.rect.center) + direction * 18
+            self.perception.center_of(self) + direction * 18
         )
         self.tool_manager.sprite_group.change_layer(
             self.tool.held_sprite,
-            self.tool_manager.tilemap.y_sort_layer(self.rect.bottom),
+            self.tool_manager.tilemap.y_sort_layer(self.hitbox.bottom),
         )
