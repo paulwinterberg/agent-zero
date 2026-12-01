@@ -195,6 +195,7 @@ class Player(pygame.sprite.Sprite):
 
         # Keep pos, hitbox and rect all in sync (midbottom of hitbox)
         self.hitbox.midbottom = (round(self.pos.x), round(self.pos.y))
+        self.rect.size = self.image.get_size()
         self.rect.midbottom = self.hitbox.midbottom
 
 ###################################################################
@@ -228,7 +229,11 @@ class PlayerAnimationManager:
             "back": (8,),
         }
         self.run_sequences = {
-            direction: self._make_sequence(self.running_sheets, boxes)
+            direction: (
+                self._make_wide_sequence(self.running_sheets, boxes)
+                if len(boxes) == 2
+                else self._make_sequence(self.running_sheets, boxes)
+            )
             for direction, boxes in self.run_boxes.items()
         }
         self.walk_sequences = {
@@ -287,6 +292,25 @@ class PlayerAnimationManager:
             sheet[box - 1] for sheet in sheets for box in boxes
         ]
 
+    @classmethod
+    def _make_wide_sequence(cls, sheets, boxes):
+        frame_width, frame_height = cls.FRAME_SIZE
+        sequence = []
+        for sheet in sheets:
+            frame = pygame.Surface(
+                (frame_width * len(boxes), frame_height), pygame.SRCALPHA
+            )
+            for index, box in enumerate(boxes):
+                frame.blit(sheet[box - 1], (index * frame_width, 0))
+            bounds = frame.get_bounding_rect()
+            if bounds.width:
+                centered = pygame.Surface(frame.get_size(), pygame.SRCALPHA)
+                offset_x = (frame_width * len(boxes) - bounds.width) // 2 - bounds.x
+                centered.blit(frame, (offset_x, 0))
+                frame = centered
+            sequence.append(frame)
+        return sequence
+
     @staticmethod
     def _direction_key(direction):
         if abs(direction.x) > abs(direction.y):
@@ -301,7 +325,7 @@ class PlayerAnimationManager:
             animation_key = ("running", direction_key)
         else:
             sequence = self.walk_sequences[direction_key]
-            frame_rate = 6 if direction_key in ("front", "back") else 9
+            frame_rate = 8 if direction_key in ("front", "back") else 9
             frame_duration = 1 / frame_rate
             animation_key = ("walking", direction_key)
 
