@@ -25,7 +25,7 @@ class Player(pygame.sprite.Sprite):
         # --- movement speeds ---
         self.walkspeed = settings.PLAYER_WALK_SPEED
         self.runspeed_base = 60
-        self.runspeed_max = 100
+        self.runspeed_max = 70
         self.runspeed = self.runspeed_base   # current sprint speed, ramps up over time
         self.runspeed_accel = 100            # units/sec^2 while sprinting
         self.runspeed_decel = 80             # units/sec^2 while not sprinting
