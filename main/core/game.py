@@ -2,6 +2,7 @@ import core.state_manager as state_manager
 import core.game_data as game_data
 
 from core import renderer, audio, hints
+from states.reception_intro_video import ReceptionIntroVideo, GetHiredIntroVideo
 from states.gameplay import Gameplay
 from states.intro_video import IntroVideo
 
@@ -13,7 +14,8 @@ def start():
         game_data.save_game_data({"has_played": True})
         state_manager.push(IntroVideo())
     else:
-        state_manager.push(Gameplay(level="tutorial"))
+        state_manager.push(Gameplay(level="containership"))
+        #state_manager.push(GetHiredIntroVideo())
 
     renderer.start_loop(tick)
 
