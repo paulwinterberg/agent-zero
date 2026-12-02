@@ -9,12 +9,12 @@ from settings import PLAYER_HITBOX_WIDTH, SPRINT_STAMINA_PERCENT_THRESHOLD, PLAY
 
 
 class Player(pygame.sprite.Sprite):
-    def __init__(self, pos=(0, 0)):
+    def __init__(self, pos=(0, 0), clothed=True):
         super().__init__()
         character_assets = (
             Path(__file__).resolve().parents[3] / "assets" / "character"
         )
-        self.animation = PlayerAnimationManager(character_assets)
+        self.animation = PlayerAnimationManager(character_assets, clothed)
         self.image = self.animation.idle(pygame.math.Vector2(0, 1))
         self.rect = self.image.get_rect(midbottom=pos)
 
@@ -229,15 +229,16 @@ class Player(pygame.sprite.Sprite):
 class PlayerAnimationManager:
     FRAME_SIZE = (32, 64)
 
-    def __init__(self, character_assets):
+    def __init__(self, character_assets, clothed):
+        outfit = "clothed" if clothed else "not"
         self.running_sheets = self._load_sheets(
-            character_assets / "running" / "clothed", "running", 5
+            character_assets / "running" / outfit, "running", 5
         )
         self.walking_sheets = self._load_sheets(
-            character_assets / "walking" / "clothed", "walking", 4
+            character_assets / "walking" / outfit, "walking", 4
         )
         self.sliding_sheets = self._load_sheets(
-            character_assets / "sliding", "sliding", 5
+            character_assets / "sliding" / outfit, "sliding", 5
         )
 
         self.idle_frames = {

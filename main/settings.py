@@ -19,6 +19,14 @@ TOOL_PICKUP = pygame.K_e
 TOOL_RELOAD = pygame.K_r
 TOOL_DROP = pygame.K_q
 WEAPON_WHEEL_TOGGLE = pygame.K_TAB
+INVENTORY_SLOT_KEYS = (
+    pygame.K_1,
+    pygame.K_2,
+    pygame.K_3,
+    pygame.K_4,
+    pygame.K_5,
+)
+AMMO_MAGAZINE_HUD_ENABLED = True
 
 #tools
 WEAPON_WHEEL_SLOTS = 5

@@ -43,7 +43,7 @@ class Gameplay(GameState):
 
     def __init__(self, initial_money=0, level="containership"):
         self.level_name = level
-        self.player = Player()
+        self.player = Player(clothed=level != "tutorial")
         globs["player"] = self.player
         
         self.tilemap, self.group = load_tilemap("assets/levels/"+level+".tmx", self.player)
@@ -167,6 +167,9 @@ class Gameplay(GameState):
         self._update_boss_hud()
         self.reload_hint_font = pygame.font.Font(
             "assets/fonts/PixelifySans-Medium.ttf", 20
+        )
+        self.ammo_counter_font = pygame.font.Font(
+            "assets/fonts/PixelifySans-Medium.ttf", 24
         )
 
     def exit(self):
@@ -505,6 +508,7 @@ class Gameplay(GameState):
         )
         self._draw_money_counter(screen)
         self._draw_reload_hint(screen)
+        self._draw_ammo_magazine(screen)
         if self.tool_manager.weapon_wheel_open:
             self._draw_weapon_wheel(screen)
         if self.pause_menu_active:
@@ -1126,14 +1130,69 @@ class Gameplay(GameState):
 
     def _update_ammo_label(self):
         held_tool = self.tool_manager.current_tool
-        if held_tool and held_tool.name == "Pistol":
-            self.ammo_label.set_text(f"{held_tool.amount} Bullets")
-            self.ammo_label.show()
+        if held_tool and getattr(held_tool, "reload_item_name", None) == "Ammo":
+            if settings.AMMO_MAGAZINE_HUD_ENABLED:
+                self.ammo_label.hide()
+            else:
+                self.ammo_label.set_text(f"{held_tool.amount} Bullets")
+                self.ammo_label.show()
         elif held_tool and held_tool.name == "Taser":
             self.ammo_label.set_text(f"{held_tool.amount} Energy")
             self.ammo_label.show()
         else:
             self.ammo_label.hide()
+
+    def _draw_ammo_magazine(self, screen):
+        held_tool = self.tool_manager.current_tool
+        if (
+            not settings.AMMO_MAGAZINE_HUD_ENABLED
+            or self.death_screen_active
+            or not held_tool
+            or getattr(held_tool, "reload_item_name", None) != "Ammo"
+        ):
+            return
+
+        capacity = max(1, int(getattr(held_tool, "max_amount", held_tool.amount)))
+        amount = max(0, min(int(held_tool.amount), capacity))
+        magazine = pygame.Surface((136, 48), pygame.SRCALPHA)
+        outline = [
+            (3, 3), (96, 3), (96, 9), (132, 9),
+            (132, 39), (96, 39), (96, 45), (3, 45),
+        ]
+        pygame.draw.polygon(magazine, (28, 34, 37, 235), outline)
+        pygame.draw.polygon(magazine, (190, 198, 190), outline, 2)
+
+        window = pygame.Rect(10, 10, 78, 28)
+        pygame.draw.rect(magazine, (12, 17, 18), window)
+        fill_width = round((window.width - 2) * amount / capacity)
+        if fill_width:
+            fill = pygame.Rect(window.x + 1, window.y + 1, fill_width, window.height - 2)
+            fill_color = (
+                (96, 174, 112)
+                if amount / capacity > 0.25
+                else (205, 112, 62)
+            )
+            pygame.draw.rect(magazine, fill_color, fill)
+
+        for segment in range(1, 10):
+            x = window.x + round((window.width - 1) * segment / 10)
+            pygame.draw.line(
+                magazine,
+                (26, 34, 31),
+                (x, window.y + 1),
+                (x, window.bottom - 2),
+            )
+
+        text_color = (245, 240, 216)
+        count = self.ammo_counter_font.render(str(amount), False, text_color)
+        count_rect = count.get_rect(center=window.center)
+        shadow = self.ammo_counter_font.render(str(amount), False, (8, 10, 10))
+        magazine.blit(shadow, count_rect.move(1, 1))
+        magazine.blit(count, count_rect)
+        magazine_rect = magazine.get_rect(
+            bottomright=(screen.get_width() - 24, screen.get_height() - 24)
+        )
+        screen.blit(magazine, magazine_rect)
 
     def _draw_weapon_wheel(self, screen):
         center = pygame.Vector2(screen.get_rect().center)

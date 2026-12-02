@@ -25,7 +25,7 @@ class TutorialIslandLevel(Level):
            "Press E to pick up the gun."
         ),
        "4": (
-           "Enemies drop their weapons when killed. Pick it up and hold TAB to see your inventory."
+           "Enemies drop their weapons when killed. Hold TAB to see your inventory, press a number key to select a slot, or use the mouse wheel to cycle through slots."
         ),
        "5": (
            "Sometimes it's better to not be spotted at all. Press CONTROL while sprinting to slide past the enemies."

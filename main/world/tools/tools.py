@@ -286,6 +286,15 @@ class MissionToolManager:
             self.weapon_wheel_open = False
             self.set_active_slot(self.selected_slot, player)
             return True
+        if (
+            event.type == pygame.KEYDOWN
+            and event.key in settings.INVENTORY_SLOT_KEYS
+        ):
+            slot = settings.INVENTORY_SLOT_KEYS.index(event.key)
+            if slot < len(self.inventory):
+                self.weapon_wheel_open = False
+                self.set_active_slot(slot, player)
+                return True
         if self.weapon_wheel_open:
             if event.type == pygame.MOUSEMOTION:
                 self.select_slot_at(event.pos)
@@ -296,6 +305,10 @@ class MissionToolManager:
                 self.weapon_wheel_open = False
                 self.set_active_slot(self.selected_slot, player)
             return False
+        if event.type == pygame.MOUSEWHEEL and event.y and self.inventory:
+            self.cycle_selected_slot(event.y)
+            self.set_active_slot(self.selected_slot, player)
+            return True
         if event.type == pygame.KEYDOWN and event.key == settings.TOOL_DROP:
             return self.drop_current_tool(player)
         if event.type == pygame.KEYDOWN and event.key == settings.TOOL_RELOAD:
