@@ -698,7 +698,7 @@
   </object>
   <object id="122" name="Door1" type="Interactable" gid="878" x="1248" y="2464" width="32" height="32">
    <properties>
-    <property name="InteractibleClass" value="Door"/>
+    <property name="InteractibleClass" value="ContainerDoor"/>
     <property name="Locked" type="bool" value="true"/>
    </properties>
   </object>
