@@ -145,6 +145,7 @@ class Pistol(Tools):
         max_ammo=None,
         shot_cooldown=None,
         projectile_speed=None,
+        damage=settings.PISTOL_DAMAGE
     ):
         super().__init__()
         self.name = name
@@ -178,7 +179,7 @@ class Pistol(Tools):
             pygame.draw.rect(self.sprite.image, (0, 0, 0), self.sprite.image.get_rect(), 3)
         self.sprite.rect = self.sprite.image.get_rect(center=position)
 
-        self.damage = settings.PISTOL_DAMAGE
+        self.damage = damage
         
         self.sound = audio.load_sfx("pistol_shot.mp3")
 

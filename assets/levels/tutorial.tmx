@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<map version="1.10" tiledversion="1.11.2" orientation="orthogonal" renderorder="right-down" width="100" height="150" tilewidth="32" tileheight="32" infinite="0" nextlayerid="17" nextobjectid="1216">
+<map version="1.10" tiledversion="1.11.2" orientation="orthogonal" renderorder="right-down" width="100" height="150" tilewidth="32" tileheight="32" infinite="0" nextlayerid="17" nextobjectid="1219">
  <tileset firstgid="1" name="Outdoors" tilewidth="32" tileheight="32" tilecount="484" columns="44">
   <image source="../../tiled/tilesets/ws_tileset_free.png" width="1408" height="352"/>
   <tile id="279">
@@ -1848,7 +1848,13 @@
   <object id="195" name="Munition" x="1126.67" y="2321.67">
    <point/>
   </object>
+  <object id="1216" name="Healing" x="1099.67" y="2332.34">
+   <point/>
+  </object>
   <object id="196" name="Taser" x="1201.33" y="2322">
+   <point/>
+  </object>
+  <object id="1218" name="Healing" x="1102.5" y="2319.5">
    <point/>
   </object>
  </objectgroup>
