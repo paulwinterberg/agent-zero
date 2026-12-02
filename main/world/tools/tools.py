@@ -154,7 +154,27 @@ class MissionToolManager:
             layer=self.tilemap.y_sort_layer(tool.sprite.rect.bottom),
         )
 
+    def add_starting_tools(self, tools, player):
+        if len(tools) > self.max_inventory_slots:
+            raise ValueError(
+                f"Starting tools exceed the {self.max_inventory_slots} inventory slots"
+            )
+        for tool in tools:
+            if not isinstance(tool, Tools):
+                raise TypeError("Starting tools must be Tools instances")
+            if tool.collected or (tool.amount <= 0 and not tool.keep_when_empty):
+                raise ValueError(f"Starting tool {tool.name!r} cannot be collected")
+
+        for tool in tools:
+            if tool not in self.tools:
+                self.tools.append(tool)
+            tool.on_interact()
+            self.inventory.append(tool)
+        if tools:
+            self.set_active_slot(0, player)
+
     def spawn_tools_from_map(self):
+        from world.tools.ak47 import AK47
         from world.tools.magic_powder import MagicPowder
         from world.tools.money import Money
         from world.tools.pistol import Pistol
@@ -179,6 +199,7 @@ class MissionToolManager:
                 max_ammo=25,
                 shot_cooldown=settings.PISTOL_COOLDOWN / 2,
             ),
+            "ak47": AK47,
             "taser": Taser,
             "key": Key,
             "smokebomb": SmokeBomb,
@@ -253,6 +274,14 @@ class MissionToolManager:
             tool.shot_cooldown_remaining = max(
                 0.0, tool.shot_cooldown_remaining - dt
             )
+        tool = self.current_tool
+        if (
+            not self.weapon_wheel_open
+            and tool
+            and getattr(tool, "automatic_fire", False)
+            and pygame.mouse.get_pressed()[0]
+        ):
+            self.use_primary(player, self._get_mouse_target(player, pygame.mouse.get_pos()))
         self.update_projectiles(dt)
         if self.weapon_wheel_open:
             self.select_slot_at(pygame.mouse.get_pos())
@@ -277,6 +306,14 @@ class MissionToolManager:
             collision.clipline(start_point, end_point)
             for collision in self.tilemap.collision_rects
         )
+
+    def _get_mouse_target(self, player, screen_position):
+        map_layer = getattr(self.sprite_group, "_map_layer", None)
+        screen = pygame.display.get_surface()
+        screen_center = pygame.Vector2(screen.get_rect().center) if screen else pygame.Vector2()
+        zoom = map_layer.zoom if map_layer else 1
+        mouse_delta = (pygame.Vector2(screen_position) - screen_center) / zoom
+        return pygame.Vector2(player.rect.center) + mouse_delta
 
     def handle_event(self, event, player):
         if event.type == pygame.KEYDOWN and event.key == settings.WEAPON_WHEEL_TOGGLE:
@@ -303,20 +340,10 @@ class MissionToolManager:
         if event.type == pygame.KEYDOWN and event.key == settings.TOOL_PICKUP:
             return self.try_interact(player)
         if event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
-            map_layer = getattr(self.sprite_group, "_map_layer", None)
-            screen = pygame.display.get_surface()
-            screen_center = pygame.Vector2(screen.get_rect().center) if screen else pygame.Vector2()
-            zoom = map_layer.zoom if map_layer else 1
-            mouse_delta = (pygame.Vector2(event.pos) - screen_center) / zoom
-            target = pygame.Vector2(player.rect.center) + mouse_delta
+            target = self._get_mouse_target(player, event.pos)
             return self.use_primary(player, target)
         if event.type == pygame.MOUSEBUTTONDOWN and event.button == 3:
-            map_layer = getattr(self.sprite_group, "_map_layer", None)
-            screen = pygame.display.get_surface()
-            screen_center = pygame.Vector2(screen.get_rect().center) if screen else pygame.Vector2()
-            zoom = map_layer.zoom if map_layer else 1
-            mouse_delta = (pygame.Vector2(event.pos) - screen_center) / zoom
-            target = pygame.Vector2(player.rect.center) + mouse_delta
+            target = self._get_mouse_target(player, event.pos)
             return self.use_secondary(player, target)
         return False
 

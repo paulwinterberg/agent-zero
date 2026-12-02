@@ -6,7 +6,7 @@ from world.tools.tools import Tools
 class Healing(Tools):
     """Stackbares Verbrauchs-Tool, das den Spieler um 50 Gesundheit heilt."""
 
-    def __init__(self, position):
+    def __init__(self, position=pygame.Vector2(),):
         super().__init__()
         self.name = "Healing"
         self.anzahl = 1

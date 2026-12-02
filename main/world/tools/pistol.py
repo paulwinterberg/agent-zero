@@ -140,7 +140,7 @@ class Pistol(Tools):
 
     def __init__(
         self,
-        position,
+        position=pygame.Vector2(),
         name="Pistol",
         max_ammo=None,
         shot_cooldown=None,
