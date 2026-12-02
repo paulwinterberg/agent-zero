@@ -1,4 +1,5 @@
 import pygame
+import settings
 
 from world.tools.pistol import Pistol
 
@@ -12,5 +13,6 @@ class AK47(Pistol):
             name="AK47",
             max_ammo=30,
             shot_cooldown=0.1,
+            damage=settings.PISTOL_DAMAGE / 2
         )
         self.automatic_fire = True
