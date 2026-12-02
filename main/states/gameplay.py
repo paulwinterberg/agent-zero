@@ -41,7 +41,7 @@ class Gameplay(GameState):
         for level_name in levels.LEVELS
     )
 
-    def __init__(self, initial_money=0, level="containership"):
+    def __init__(self, initial_money=0, level="containership", tools: list = []):
         self.level_name = level
         self.player = Player(clothed=level != "tutorial")
         globs["player"] = self.player
@@ -81,6 +81,7 @@ class Gameplay(GameState):
             )
 
         self.tool_manager.spawn_tools_from_map()
+        self.tool_manager.add_starting_tools(tools, self.player)
 
         self.stamina_bar = pygame_gui.elements.UIProgressBar(
             relative_rect=pygame.Rect((20, 20), (200, 25)),

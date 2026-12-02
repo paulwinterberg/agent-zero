@@ -196,6 +196,11 @@ class BossBattleLevel(Level):
             "We need to talk. But first, I need to know if I can trust you.",
         ),
     )
+    
+class FinalMissionLevel(Level):
+    MESSAGES = {
+
+    }
 
 LEVELS = {
     "tutorial": TutorialIslandLevel,
@@ -205,4 +210,5 @@ LEVELS = {
     "antarctica": AntarcticaLevel,
     "traffic": TrafficLevel,
     "bossbattle": BossBattleLevel,
+    "final_mission_compound": FinalMissionLevel
 }

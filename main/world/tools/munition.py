@@ -6,7 +6,7 @@ from world.tools.tools import Tools, load_tool_texture
 class Munition(Tools):
     """Pickup, das der Pistole Munition hinzufügt."""
 
-    def __init__(self, position):
+    def __init__(self, position=pygame.Vector2(),):
         super().__init__()
         self.name = "Ammo"
         self.refill_tool_name = "Pistol"
