@@ -1,6 +1,7 @@
 {
   "has_played": true,
   "completed_levels": {
-    "tutorial": true
+    "tutorial": true,
+    "final_mission_compound": true
   }
 }

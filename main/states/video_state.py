@@ -1,3 +1,4 @@
+import math
 import os
 import tempfile
 
@@ -24,6 +25,8 @@ class VideoState(GameState):
         on_video_end()  - called once, as soon as the last frame has been decoded
         on_finished()   - called once, `hold_time` seconds after the video ends
     """
+
+    SKIP_HOLD_DURATION = 4.0
 
     def __init__(self, path: str, hold_time: float = 0.0, hold_last_frame: bool = False,
                  start_delay: float = 0.0):
@@ -53,6 +56,7 @@ class VideoState(GameState):
         self.started = False
         self.delay_elapsed = 0.0   # time spent waiting before playback
         self.elapsed = 0.0         # time since playback began
+        self.skip_hold_elapsed = 0.0
 
     # ------------------------------------------------------------------ hooks
 
@@ -136,6 +140,23 @@ class VideoState(GameState):
                 self.on_start()
             return
 
+        if not self.video_done:
+            keys = pygame.key.get_pressed()
+            if keys[pygame.K_RETURN] or keys[pygame.K_KP_ENTER]:
+                self.skip_hold_elapsed = min(
+                    self.SKIP_HOLD_DURATION,
+                    self.skip_hold_elapsed + max(0.0, dt),
+                )
+                if self.skip_hold_elapsed >= self.SKIP_HOLD_DURATION:
+                    self.finished = True
+                    self.close()
+                    self.on_finished()
+                    return
+            else:
+                self.skip_hold_elapsed = 0.0
+        else:
+            self.skip_hold_elapsed = 0.0
+
         self.elapsed += dt
 
         if self.elapsed >= self.end_time:
@@ -157,4 +178,94 @@ class VideoState(GameState):
             sw, sh = self.frame_surf.get_size()
             target.blit(self.frame_surf, ((tw - sw) // 2, (th - sh) // 2))
 
+        if self.started and not self.video_done and not self.finished:
+            self._draw_skip_prompt(target)
+
         pygame.display.flip()
+
+    def _draw_skip_prompt(self, screen: pygame.Surface):
+        is_holding = self.skip_hold_elapsed > 0
+        progress = min(1.0, self.skip_hold_elapsed / self.SKIP_HOLD_DURATION)
+        panel_width = 118 if is_holding else 64
+        panel_height = 58
+        panel = pygame.Surface((panel_width, panel_height), pygame.SRCALPHA)
+        pygame.draw.rect(
+            panel, (12, 16, 22, 72), panel.get_rect(), border_radius=15
+        )
+        pygame.draw.rect(
+            panel, (255, 255, 255, 68), panel.get_rect(), 1, border_radius=15
+        )
+
+        accent = (240, 180, 75)
+        key_width, key_height = 46, 34
+        key_x = panel_width - key_width - 8
+        key_y = (panel_height - key_height) // 2
+        key_face_y = key_y + (3 if is_holding else 0)
+        shadow_rect = pygame.Rect(
+            key_x, key_face_y + (2 if is_holding else 4), key_width, key_height
+        )
+        pygame.draw.rect(
+            panel, (5, 8, 12, 150), shadow_rect, border_radius=8
+        )
+
+        key_rect = pygame.Rect(key_x, key_face_y, key_width, key_height)
+        pygame.draw.rect(
+            panel,
+            (180, 132, 55, 235) if is_holding else (226, 232, 240, 225),
+            key_rect,
+            border_radius=8,
+        )
+        pygame.draw.rect(
+            panel,
+            (255, 220, 155, 150) if is_holding else (255, 255, 255, 100),
+            key_rect,
+            1,
+            border_radius=8,
+        )
+        if progress:
+            center = (29, panel_height // 2)
+            radius = 19
+            pygame.draw.circle(panel, (255, 255, 255, 50), center, radius, 3)
+            points = []
+            point_count = max(2, math.ceil(48 * progress))
+            for index in range(point_count + 1):
+                angle = -math.pi / 2 + 2 * math.pi * progress * index / point_count
+                points.append(
+                    (
+                        round(center[0] + radius * math.cos(angle)),
+                        round(center[1] + radius * math.sin(angle)),
+                    )
+                )
+            pygame.draw.lines(panel, accent, False, points, 3)
+
+        icon_color = (42, 34, 20) if is_holding else (47, 55, 66)
+        center_x, center_y = key_rect.center
+        pygame.draw.lines(
+            panel,
+            icon_color,
+            False,
+            [
+                (center_x + 7, center_y - 8),
+                (center_x + 7, center_y + 5),
+                (center_x - 8, center_y + 5),
+            ],
+            3,
+        )
+        pygame.draw.polygon(
+            panel,
+            icon_color,
+            [
+                (center_x - 9, center_y + 5),
+                (center_x - 3, center_y + 1),
+                (center_x - 3, center_y + 9),
+            ],
+        )
+
+        margin = 28
+        screen.blit(
+            panel,
+            (
+                screen.get_width() - panel_width - margin,
+                screen.get_height() - panel_height - margin,
+            ),
+        )
