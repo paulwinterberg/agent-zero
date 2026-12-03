@@ -127,7 +127,12 @@ class Player(pygame.sprite.Sprite):
         )
 
         if self.slidetime > 0:
-            self.stamina = min(self.stamina_max, self.stamina + self.stamina_regen_rate * dt)
+            if settings.STAMINA_ENABLED:
+                self.stamina = min(
+                    self.stamina_max, self.stamina + self.stamina_regen_rate * dt
+                )
+            else:
+                self.stamina = self.stamina_max
             self.is_sprinting = False
             return self.slidespeed * speed_multiplier
 
@@ -135,19 +140,30 @@ class Player(pygame.sprite.Sprite):
 
         if self.is_sprinting:
             # Already sprinting: keep going until stamina actually hits 0.
-            can_continue = self.stamina > 0
+            can_continue = not settings.STAMINA_ENABLED or self.stamina > 0
         else:
             # Not sprinting yet: need to clear the threshold to start.
-            can_continue = self.get_stamina_percent() > SPRINT_STAMINA_PERCENT_THRESHOLD
+            can_continue = (
+                not settings.STAMINA_ENABLED
+                or self.get_stamina_percent() > SPRINT_STAMINA_PERCENT_THRESHOLD
+            )
 
         self.is_sprinting = wants_sprint and can_continue
 
         if self.is_sprinting:
-            self.stamina = max(0.0, self.stamina - self.stamina_drain_rate * dt)
+            if settings.STAMINA_ENABLED:
+                self.stamina = max(0.0, self.stamina - self.stamina_drain_rate * dt)
+            else:
+                self.stamina = self.stamina_max
             self.runspeed = min(self.runspeed_max, self.runspeed + self.runspeed_accel * dt)
             return self.runspeed * speed_multiplier
         else:
-            self.stamina = min(self.stamina_max, self.stamina + self.stamina_regen_rate * dt)
+            if settings.STAMINA_ENABLED:
+                self.stamina = min(
+                    self.stamina_max, self.stamina + self.stamina_regen_rate * dt
+                )
+            else:
+                self.stamina = self.stamina_max
             self.runspeed = max(self.runspeed_base, self.runspeed - self.runspeed_decel * dt)
             return self.walkspeed * speed_multiplier
 

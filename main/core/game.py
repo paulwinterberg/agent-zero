@@ -21,8 +21,8 @@ def start():
         game_data.save_game_data({"has_played": True})
         state_manager.push(IntroVideo())
     else:
-        #state_manager.push(Gameplay(level="containership"))
-        state_manager.push(FinalMissionBriefingQ())
+        state_manager.push(Gameplay(level="containership"))
+        #state_manager.push(FinalMissionBriefingQ())
         
 
     renderer.start_loop(tick)
