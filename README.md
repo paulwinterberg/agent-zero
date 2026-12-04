@@ -1,7 +1,8 @@
-# Repository_GK12_2024
+<img width="1280" height="720" alt="title_screen" src="https://github.com/user-attachments/assets/e27202dc-341d-444b-9fa5-43b9a8424a64" />
 
-Dies ist ein Softwareprojekt, das Python und Pygame verwendet. 
-In diesem Projekt wollen wir ein Spiel erstellen, indem ein Geheimagent Agent 0 Missionen erfüllt.
+<div align="center">
+  <h1>Agent 0</h1>
+</div>
 
 # Installation:
 ### 1. Create Virtual Environment & Install Dependencies
