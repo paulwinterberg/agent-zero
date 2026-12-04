@@ -2,3 +2,6 @@
 __pycache__
 *.pyc
 temp_audio.wav
+build
+dist
+*.spec
