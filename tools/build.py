@@ -1,4 +1,4 @@
-"""Build AgentZero as a Zip with an exe inside it with PyInstaller and zip it into local-artifacts/AgentZero.zip.
+"""Build AgentZero with PyInstaller and zip it into local-artifacts/AgentZero.zip.
 
 Lives in tools/ and works from any directory. The project root (the folder
 that contains main/, assets/ and tiled/) is found automatically:
@@ -14,6 +14,19 @@ APP_NAME = "AgentZero"
 ENTRY = "main/main.py"
 ICON = "assets/icon.ico"
 ARTIFACTS_DIR = "local-artifacts"
+FOLDERS_TO_COPY = ["assets", "tiled"]  # copied next to the exe, not bundled
+
+README_TEXT = f"""{APP_NAME}
+{'=' * len(APP_NAME)}
+
+How to run:
+1. Extract the whole zip into its own folder (right-click the zip > Extract All).
+   Do not run the game from inside the zip file.
+2. Open the extracted folder and double-click {APP_NAME}.exe.
+
+Keep the {APP_NAME}.exe, the assets folder, the tiled folder and the
+_internal folder together. The game will not work if they are separated.
+"""
 
 # This script lives in tools/, so the project root is one level up
 ROOT = Path(__file__).resolve().parent.parent
@@ -21,7 +34,7 @@ os.chdir(ROOT)  # make all relative paths resolve from the project root
 
 
 def main():
-    # 1) Run PyInstaller
+    # 1) Run PyInstaller (no --add-data; folders are copied manually below)
     cmd = [
         sys.executable, "-m", "PyInstaller",
         ENTRY,
@@ -31,25 +44,36 @@ def main():
         "--onedir",
         "--noconfirm",             # overwrite old dist/AgentZero without asking
         "--clean",                 # clear PyInstaller's cache
-        "--add-data", "assets;assets",
-        "--add-data", "tiled;tiled",
     ]
     print("Running:", " ".join(cmd))
     subprocess.run(cmd, check=True)
 
-    # 2) Zip dist/AgentZero into local-artifacts/AgentZero.zip
     dist_folder = ROOT / "dist" / APP_NAME
-    if not (dist_folder / f"{APP_NAME}.exe").exists():
-        sys.exit(f"Build failed: {dist_folder / (APP_NAME + '.exe')} not found")
+    exe_path = dist_folder / f"{APP_NAME}.exe"
+    if not exe_path.exists():
+        sys.exit(f"Build failed: {exe_path} not found")
 
+    # 2) Copy asset folders next to the exe
+    for folder in FOLDERS_TO_COPY:
+        src = ROOT / folder
+        dst = dist_folder / folder
+        if not src.is_dir():
+            sys.exit(f"Missing folder: {src}")
+        if dst.exists():
+            shutil.rmtree(dst)
+        shutil.copytree(src, dst)
+        print(f"Copied {folder}/ -> {dst}")
+
+    # 3) Write the README
+    (dist_folder / "README.txt").write_text(README_TEXT, encoding="utf-8")
+
+    # 4) Zip dist/AgentZero into local-artifacts/AgentZero.zip
     out_dir = ROOT / ARTIFACTS_DIR
     out_dir.mkdir(exist_ok=True)
     zip_base = out_dir / APP_NAME  # make_archive appends .zip
 
-    # root_dir=dist + base_dir=AgentZero -> zip contains a top-level AgentZero/ folder
-    zip_path = shutil.make_archive(
-        str(zip_base), "zip", root_dir=ROOT / "dist", base_dir=APP_NAME
-    )
+    # root_dir=the build folder itself -> AgentZero.exe sits at the zip's top level
+    zip_path = shutil.make_archive(str(zip_base), "zip", root_dir=dist_folder)
     print(f"\nDone: {zip_path}")
 
 
