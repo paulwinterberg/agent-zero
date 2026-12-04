@@ -28,6 +28,11 @@ coins. Healing, Magic Powder, and Smoke Bombs stack up to five. Use them with
 right-click; Healing restores up to 50 health per use. Select Levels in the
 ESC menu to load another level.
 
+# Difficulty
+Open Settings from the ESC menu and select Difficulty; use left/right to switch
+between Easy (1,000 health, 50% enemy accuracy), Normal (500 health, 75%),
+and Hard (200 health, 100%). The change applies immediately.
+
 # How to Move and Interact
 W = Move forward
 A = Move left
