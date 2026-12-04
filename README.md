@@ -1,9 +1,18 @@
 # Repository_GK12_2024
 
 Dies ist ein Softwareprojekt, das Python und Pygame verwendet. 
-In diesem Projekt wollen wir ein Spiel erstellen, indem ein Geheimagent Agent 00 Missionen erfüllt.
+In diesem Projekt wollen wir ein Spiel erstellen, indem ein Geheimagent Agent 0 Missionen erfüllt.
 
-# wichtige Links
+# Installation:
+### 1. Create Virtual Environment & Install Dependencies
+Run `python -m venv .venv` <br>
+Run `.venv/scripts/activate` <br>
+Run `pip install -r requirements.txt`
+
+### 2. Run the Project
+Run `python main/main.py`
+
+# Important Links
 
 https://trello.com/b/JXelqW3A/game #Projektideen
 https://www.pixilart.com/draw #Assets erstellen
