@@ -11,12 +11,11 @@ TOOL_TEXTURE_REGIONS = {
     "bullet": pygame.Rect(77, 13, 5, 3),
     "munition": pygame.Rect(8, 41, 17, 14),
     "smoke_bomb": pygame.Rect(75, 39, 10, 16),
-    "cocaine": pygame.Rect(43, 72, 10, 15),
+    "magic_powder": pygame.Rect(43, 72, 10, 15),
     "energy": pygame.Rect(8, 74, 17, 12),
 }
 TOOL_TEXTURE_ALIASES = {
     "pistole": "pistol",
-    "kokain": "cocaine",
     "energy": "energy",
     "smokebomb": "smoke_bomb",
 }
@@ -101,6 +100,11 @@ class Tools:
         self.collected = False
         self.equipped = False
         self.state = "ready"
+        self.is_enemy = False
+        if self.stackable:
+            count = getattr(self, "anzahl", getattr(self, "amount", 1))
+            self.anzahl = count
+            self.amount = count
         if self.held_sprite:
             self.held_sprite.kill()
             self.held_sprite = None
@@ -150,8 +154,28 @@ class MissionToolManager:
             layer=self.tilemap.y_sort_layer(tool.sprite.rect.bottom),
         )
 
+    def add_starting_tools(self, tools, player):
+        if len(tools) > self.max_inventory_slots:
+            raise ValueError(
+                f"Starting tools exceed the {self.max_inventory_slots} inventory slots"
+            )
+        for tool in tools:
+            if not isinstance(tool, Tools):
+                raise TypeError("Starting tools must be Tools instances")
+            if tool.collected or (tool.amount <= 0 and not tool.keep_when_empty):
+                raise ValueError(f"Starting tool {tool.name!r} cannot be collected")
+
+        for tool in tools:
+            if tool not in self.tools:
+                self.tools.append(tool)
+            tool.on_interact()
+            self.inventory.append(tool)
+        if tools:
+            self.set_active_slot(0, player)
+
     def spawn_tools_from_map(self):
-        from world.tools.cocaine import Cocaine
+        from world.tools.ak47 import AK47
+        from world.tools.magic_powder import MagicPowder
         from world.tools.money import Money
         from world.tools.pistol import Pistol
         from world.tools.taser import Taser
@@ -159,17 +183,30 @@ class MissionToolManager:
         from world.tools.smoke_bomb import SmokeBomb
         from world.tools.munition import Munition
         from world.tools.energy import Energy
+        from world.tools.healing import Healing
         """Create mission tools at the named Toolspawn points from Tiled."""
 
         tool_types = {
             "pistol": Pistol,
+            "pistol+": lambda position: Pistol(
+                position,
+                name="Pistol+",
+                shot_cooldown=settings.PISTOL_COOLDOWN / 2,
+            ),
+            "pistol+max": lambda position: Pistol(
+                position,
+                name="Pistol+max",
+                max_ammo=25,
+                shot_cooldown=settings.PISTOL_COOLDOWN / 2,
+            ),
+            "ak47": AK47,
             "taser": Taser,
             "key": Key,
             "smokebomb": SmokeBomb,
             "munition": Munition,
             "energy": Energy,
-            "kokain": Cocaine,
-            "cocaine": Cocaine,
+            "healing": Healing,
+            "magicpowder": MagicPowder,
             "money": Money,
         }
         for spawn in self.tilemap.get_tool_spawns():
@@ -204,7 +241,7 @@ class MissionToolManager:
         from world.tools.smoke_bomb import SmokeBomb
         from world.tools.munition import Munition
         from world.tools.energy import Energy
-        from world.tools.cocaine import Cocaine
+        from world.tools.magic_powder import MagicPowder
         from world.tools.money import Money
 
         tool_types = {
@@ -215,7 +252,7 @@ class MissionToolManager:
             "smokebomb": SmokeBomb,
             "munition": Munition,
             "energy": Energy,
-            "cocaine": Cocaine,
+            "magicpowder": MagicPowder,
             "money": Money,
         }
         for spawn in self.tilemap.get_tool_spawns():
@@ -237,6 +274,14 @@ class MissionToolManager:
             tool.shot_cooldown_remaining = max(
                 0.0, tool.shot_cooldown_remaining - dt
             )
+        tool = self.current_tool
+        if (
+            not self.weapon_wheel_open
+            and tool
+            and getattr(tool, "automatic_fire", False)
+            and pygame.mouse.get_pressed()[0]
+        ):
+            self.use_primary(player, self._get_mouse_target(player, pygame.mouse.get_pos()))
         self.update_projectiles(dt)
         if self.weapon_wheel_open:
             self.select_slot_at(pygame.mouse.get_pos())
@@ -262,6 +307,14 @@ class MissionToolManager:
             for collision in self.tilemap.collision_rects
         )
 
+    def _get_mouse_target(self, player, screen_position):
+        map_layer = getattr(self.sprite_group, "_map_layer", None)
+        screen = pygame.display.get_surface()
+        screen_center = pygame.Vector2(screen.get_rect().center) if screen else pygame.Vector2()
+        zoom = map_layer.zoom if map_layer else 1
+        mouse_delta = (pygame.Vector2(screen_position) - screen_center) / zoom
+        return pygame.Vector2(player.rect.center) + mouse_delta
+
     def handle_event(self, event, player):
         if event.type == pygame.KEYDOWN and event.key == settings.WEAPON_WHEEL_TOGGLE:
             self.weapon_wheel_open = True
@@ -270,6 +323,15 @@ class MissionToolManager:
             self.weapon_wheel_open = False
             self.set_active_slot(self.selected_slot, player)
             return True
+        if (
+            event.type == pygame.KEYDOWN
+            and event.key in settings.INVENTORY_SLOT_KEYS
+        ):
+            slot = settings.INVENTORY_SLOT_KEYS.index(event.key)
+            if slot < len(self.inventory):
+                self.weapon_wheel_open = False
+                self.set_active_slot(slot, player)
+                return True
         if self.weapon_wheel_open:
             if event.type == pygame.MOUSEMOTION:
                 self.select_slot_at(event.pos)
@@ -280,6 +342,10 @@ class MissionToolManager:
                 self.weapon_wheel_open = False
                 self.set_active_slot(self.selected_slot, player)
             return False
+        if event.type == pygame.MOUSEWHEEL and event.y and self.inventory:
+            self.cycle_selected_slot(event.y)
+            self.set_active_slot(self.selected_slot, player)
+            return True
         if event.type == pygame.KEYDOWN and event.key == settings.TOOL_DROP:
             return self.drop_current_tool(player)
         if event.type == pygame.KEYDOWN and event.key == settings.TOOL_RELOAD:
@@ -287,20 +353,10 @@ class MissionToolManager:
         if event.type == pygame.KEYDOWN and event.key == settings.TOOL_PICKUP:
             return self.try_interact(player)
         if event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
-            map_layer = getattr(self.sprite_group, "_map_layer", None)
-            screen = pygame.display.get_surface()
-            screen_center = pygame.Vector2(screen.get_rect().center) if screen else pygame.Vector2()
-            zoom = map_layer.zoom if map_layer else 1
-            mouse_delta = (pygame.Vector2(event.pos) - screen_center) / zoom
-            target = pygame.Vector2(player.rect.center) + mouse_delta
+            target = self._get_mouse_target(player, event.pos)
             return self.use_primary(player, target)
         if event.type == pygame.MOUSEBUTTONDOWN and event.button == 3:
-            map_layer = getattr(self.sprite_group, "_map_layer", None)
-            screen = pygame.display.get_surface()
-            screen_center = pygame.Vector2(screen.get_rect().center) if screen else pygame.Vector2()
-            zoom = map_layer.zoom if map_layer else 1
-            mouse_delta = (pygame.Vector2(event.pos) - screen_center) / zoom
-            target = pygame.Vector2(player.rect.center) + mouse_delta
+            target = self._get_mouse_target(player, event.pos)
             return self.use_secondary(player, target)
         return False
 
@@ -312,10 +368,7 @@ class MissionToolManager:
 
         self.inventory.pop(self.active_slot)
         tool.drop(player.rect.center)
-        self.sprite_group.add(
-            tool.sprite,
-            layer=self.tilemap.y_sort_layer(tool.sprite.rect.bottom),
-        )
+        self.add_tool(tool)
         self.active_slot = min(self.active_slot, max(0, len(self.inventory) - 1))
         self.selected_slot = self.active_slot
         if self.current_tool:
@@ -334,7 +387,7 @@ class MissionToolManager:
                 return True
             return False
         if getattr(tool, "refill_tool_name", None):
-            if tool.name in ("Munition", "Energy"):
+            if tool.name in ("Ammo", "Energy"):
                 return self.collect_reload_pickup(tool)
             return self.collect_refill(tool)
         if tool.stackable:
@@ -345,22 +398,39 @@ class MissionToolManager:
                 ),
                 None,
             )
+            count = getattr(tool, "anzahl", getattr(tool, "amount", 1))
+            tool.anzahl = count
+            tool.amount = count
             if stack:
                 room = stack.max_anzahl - stack.anzahl
-                if room <= 0 or not tool.on_interact():
+                added = min(room, count)
+                if added <= 0:
                     return False
-                stack.anzahl += min(room, tool.anzahl)
+                stack.anzahl += added
+                stack.amount += added
+                count -= added
+                tool.anzahl = count
+                tool.amount = count
+                if count <= 0:
+                    tool.collected = True
+                    tool.equipped = False
+                    tool.state = "collected"
+                    if tool.held_sprite:
+                        tool.held_sprite.kill()
+                        tool.held_sprite = None
+                    tool.sprite.kill()
                 return True
         if len(self.inventory) >= self.max_inventory_slots:
             return False
-
+        
         if tool.on_interact():
+            tool.is_enemy = False
             slot = len(self.inventory)
             self.inventory.append(tool)
-
             self.set_active_slot(slot, player)
             return True
-        return False
+        else:
+            return False
 
     def collect_refill(self, refill):
         """Nimmt ein Munitions- oder Energy-Pickup auf."""
@@ -378,6 +448,100 @@ class MissionToolManager:
         """Nimmt Munition als Reserve-Stack ins Inventar auf."""
         return self.collect_reload_pickup(pickup)
 
+    def purchase_ammo(self, cost=300):
+        """Kauft 50 Schuss und lädt die aktuelle Pistole zuerst nach."""
+        from world.tools.munition import Munition
+
+        if self.money < cost:
+            return False
+
+        pickup = Munition((0, 0))
+        reserve = next(
+            (tool for tool in self.inventory if tool.name == pickup.name),
+            None,
+        )
+        current = self.current_tool
+        if current and getattr(current, "reload_item_name", None) == pickup.name:
+            missing = current.max_amount - current.amount
+            loaded = min(missing, pickup.refill_amount)
+            remaining = pickup.refill_amount - loaded
+            if (
+                remaining
+                and reserve is None
+                and len(self.inventory) >= self.max_inventory_slots
+            ):
+                return False
+            pickup.on_interact()
+            current.amount += loaded
+            if remaining:
+                if reserve:
+                    reserve.amount += remaining
+                else:
+                    pickup.amount = remaining
+                    self.inventory.append(pickup)
+        elif reserve:
+            pickup.on_interact()
+            reserve.amount += pickup.refill_amount
+        elif len(self.inventory) < self.max_inventory_slots:
+            pickup.on_interact()
+            pickup.amount = pickup.refill_amount
+            self.inventory.append(pickup)
+        else:
+            return False
+
+        self.money -= cost
+        return True
+
+    def purchase_stackable_tool(self, tool, cost):
+        if self.money < cost:
+            return False
+
+        stack = next(
+            (
+                item for item in self.inventory
+                if item.stackable and item.name == tool.name
+            ),
+            None,
+        )
+        if stack:
+            room = stack.max_anzahl - stack.anzahl
+            if room <= 0:
+                return False
+            added = min(room, tool.anzahl)
+            stack.anzahl += added
+            stack.amount += added
+        elif len(self.inventory) < self.max_inventory_slots:
+            tool.on_interact()
+            self.inventory.append(tool)
+        else:
+            return False
+
+        self.money -= cost
+        return True
+
+    def purchase_energy(self, cost=150):
+        from world.tools.energy import Energy
+
+        if self.money < cost:
+            return False
+
+        if not self.collect_reload_pickup(Energy((0, 0))):
+            return False
+
+        self.money -= cost
+        return True
+
+    def purchase_weapon(self, player, weapon, cost):
+        """Kauft eine Pistole und rüstet sie sofort aus."""
+        if self.money < cost or len(self.inventory) >= self.max_inventory_slots:
+            return False
+
+        weapon.on_interact()
+        self.inventory.append(weapon)
+        self.money -= cost
+        self.set_active_slot(len(self.inventory) - 1, player)
+        return True
+
     def collect_reload_pickup(self, pickup):
         """Nimmt Munition oder Energy auf und lädt das passende Tool."""
         reserve = next(
@@ -388,8 +552,8 @@ class MissionToolManager:
         current = self.current_tool
         if current and getattr(current, "reload_item_name", None) == pickup.name:
             missing = current.max_amount - current.amount
-            loaded = min(missing, pickup.refill_amount)
-            remaining = pickup.refill_amount - loaded
+            loaded = min(missing, pickup.amount)
+            remaining = pickup.amount - loaded
             if remaining and not reserve and len(self.inventory) >= self.max_inventory_slots:
                 return False
             if not pickup.on_interact():
@@ -405,7 +569,7 @@ class MissionToolManager:
             return True
 
         if reserve:
-            reserve.amount += pickup.refill_amount
+            reserve.amount += pickup.amount
             pickup.on_interact()
             return True
 
@@ -414,7 +578,6 @@ class MissionToolManager:
         if not pickup.on_interact():
             return False
 
-        pickup.amount = pickup.refill_amount
         self.inventory.append(pickup)
         return True
 
@@ -579,20 +742,18 @@ class MissionToolManager:
         if action:
             if not action(player):
                 return False
-        else:
+        elif hasattr(tool, "fire"):
             projectile = tool.fire(player.rect.center, target, self.tilemap)
-            self.sprite_group.add(
-                projectile.sprite,
-                layer=self.tilemap.y_sort_layer(projectile.sprite.rect.bottom),
-            )
-        projectile = tool.fire(player.rect.center, target, self.tilemap)
-        self.add_projectile(projectile, player)
+            self.add_projectile(projectile, player)
+        else:
+            return False
+
         if tool.consumable:
             tool.consume()
+            if tool.stackable:
+                tool.anzahl = tool.amount
         if tool.amount <= 0 and not tool.keep_when_empty:
-            self.inventory.pop(self.active_slot)
-            self.active_slot = min(self.active_slot, max(0, len(self.inventory) - 1))
-            self.selected_slot = self.active_slot
+            self.remove_inventory_slot(self.active_slot)
         return True
 
     def update_projectiles(self, dt):
@@ -608,7 +769,15 @@ class MissionToolManager:
                 continue
             if getattr(projectile, "damage", None) is not None:
                 owner = getattr(projectile, "owner", None)
-                targets = [enemy for enemy in enemies if enemy is not owner]
+                targets = [
+                    enemy
+                    for enemy in enemies
+                    if enemy is not owner
+                    and (
+                        not callable(getattr(enemy, "can_be_hit_by", None))
+                        or enemy.can_be_hit_by(projectile)
+                    )
+                ]
                 active = projectile.update(dt, targets)
             else:
                 active = projectile.update(dt)

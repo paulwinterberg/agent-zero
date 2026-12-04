@@ -9,18 +9,13 @@ from settings import PLAYER_HITBOX_WIDTH, SPRINT_STAMINA_PERCENT_THRESHOLD, PLAY
 
 
 class Player(pygame.sprite.Sprite):
-    def __init__(self, pos=(0, 0)):
+    def __init__(self, pos=(0, 0), clothed=True):
         super().__init__()
-        sprite_sheet_path = (
-            Path(__file__).resolve().parents[3]
-            / "assets"
-            / "character"
-            / "running.png"
+        character_assets = (
+            Path(__file__).resolve().parents[3] / "assets" / "character"
         )
-        sprite_sheet = pygame.image.load(str(sprite_sheet_path))
-        
-        self.animation = PlayerAnimationManager(sprite_sheet)
-        self.image = self.animation.frames[1]
+        self.animation = PlayerAnimationManager(character_assets, clothed)
+        self.image = self.animation.idle(pygame.math.Vector2(0, 1))
         self.rect = self.image.get_rect(midbottom=pos)
 
         self.hitbox = pygame.Rect(0, 0, PLAYER_HITBOX_WIDTH, PLAYER_HITBOX_HEIGHT)
@@ -29,8 +24,8 @@ class Player(pygame.sprite.Sprite):
 
         # --- movement speeds ---
         self.walkspeed = settings.PLAYER_WALK_SPEED
-        self.runspeed_base = 60
-        self.runspeed_max = 100
+        self.runspeed_base = settings.PLAYER_RUN_SPEED * .9
+        self.runspeed_max = settings.PLAYER_RUN_SPEED
         self.runspeed = self.runspeed_base   # current sprint speed, ramps up over time
         self.runspeed_accel = 100            # units/sec^2 while sprinting
         self.runspeed_decel = 80             # units/sec^2 while not sprinting
@@ -39,6 +34,7 @@ class Player(pygame.sprite.Sprite):
         self.slidetime = 0.0
         self.slidecooldown = 0.0
         self.slide_dir = pygame.math.Vector2()
+        self.slide_position_shift_pending = 0
 
         # --- stamina ---
         self.stamina_max = 100.0
@@ -46,12 +42,13 @@ class Player(pygame.sprite.Sprite):
         self.stamina_drain_rate = 1.0   # per second while sprinting
         self.stamina_regen_rate = .5   # per second while not sprinting
         self.is_sprinting = False
-        self.cocaine_speed_boost_timer = 0.0
+        self.magic_powder_speed_boost_timer = 0.0
 
         # last facing direction, used so sliding has something to lock onto
         self.facing = pygame.math.Vector2(0, 1)
 
         self.stun_time = 0.0
+        self.max_health = settings.PLAYER_HEALTH
         self.health = settings.PLAYER_HEALTH
         self.dead = False
 
@@ -80,9 +77,9 @@ class Player(pygame.sprite.Sprite):
     def get_stamina_percent(self):
         return self.stamina / self.stamina_max
 
-    def activate_cocaine_speed_boost(self, duration):
-        self.cocaine_speed_boost_timer = max(
-            self.cocaine_speed_boost_timer, duration
+    def activate_magic_powder_speed_boost(self, duration):
+        self.magic_powder_speed_boost_timer = max(
+            self.magic_powder_speed_boost_timer, duration
         )
 
     def goto(self, pos=(0, 0)):
@@ -98,8 +95,8 @@ class Player(pygame.sprite.Sprite):
     def _update_timers(self, dt):
         self.slidetime = max(0.0, self.slidetime - dt)
         self.slidecooldown = max(0.0, self.slidecooldown - dt)
-        self.cocaine_speed_boost_timer = max(
-            0.0, self.cocaine_speed_boost_timer - dt
+        self.magic_powder_speed_boost_timer = max(
+            0.0, self.magic_powder_speed_boost_timer - dt
         )
 
         if self.stun_time > 0:
@@ -118,17 +115,24 @@ class Player(pygame.sprite.Sprite):
             # lock the slide to current facing so releasing/changing keys mid-slide
             # doesn't let you steer it like normal movement
             self.slide_dir = move_dir if move_dir.length_squared() > 0 else self.facing
+            return True
+        return False
 
     def _resolve_speed_and_stamina(self, keys, dt):
         """Returns the speed (units/sec) to move at this frame."""
         speed_multiplier = (
-            settings.COCAINE_SPEED_BOOST_MULTIPLIER
-            if self.cocaine_speed_boost_timer > 0
+            settings.MAGIC_POWDER_SPEED_BOOST_MULTIPLIER
+            if self.magic_powder_speed_boost_timer > 0
             else 1
         )
 
         if self.slidetime > 0:
-            self.stamina = min(self.stamina_max, self.stamina + self.stamina_regen_rate * dt)
+            if settings.STAMINA_ENABLED:
+                self.stamina = min(
+                    self.stamina_max, self.stamina + self.stamina_regen_rate * dt
+                )
+            else:
+                self.stamina = self.stamina_max
             self.is_sprinting = False
             return self.slidespeed * speed_multiplier
 
@@ -136,19 +140,30 @@ class Player(pygame.sprite.Sprite):
 
         if self.is_sprinting:
             # Already sprinting: keep going until stamina actually hits 0.
-            can_continue = self.stamina > 0
+            can_continue = not settings.STAMINA_ENABLED or self.stamina > 0
         else:
             # Not sprinting yet: need to clear the threshold to start.
-            can_continue = self.get_stamina_percent() > SPRINT_STAMINA_PERCENT_THRESHOLD
+            can_continue = (
+                not settings.STAMINA_ENABLED
+                or self.get_stamina_percent() > SPRINT_STAMINA_PERCENT_THRESHOLD
+            )
 
         self.is_sprinting = wants_sprint and can_continue
 
         if self.is_sprinting:
-            self.stamina = max(0.0, self.stamina - self.stamina_drain_rate * dt)
+            if settings.STAMINA_ENABLED:
+                self.stamina = max(0.0, self.stamina - self.stamina_drain_rate * dt)
+            else:
+                self.stamina = self.stamina_max
             self.runspeed = min(self.runspeed_max, self.runspeed + self.runspeed_accel * dt)
             return self.runspeed * speed_multiplier
         else:
-            self.stamina = min(self.stamina_max, self.stamina + self.stamina_regen_rate * dt)
+            if settings.STAMINA_ENABLED:
+                self.stamina = min(
+                    self.stamina_max, self.stamina + self.stamina_regen_rate * dt
+                )
+            else:
+                self.stamina = self.stamina_max
             self.runspeed = max(self.runspeed_base, self.runspeed - self.runspeed_decel * dt)
             return self.walkspeed * speed_multiplier
 
@@ -184,7 +199,14 @@ class Player(pygame.sprite.Sprite):
             move_dir = move_dir.normalize()
             self.facing = move_dir
 
-        self._try_start_slide(keys, move_dir)
+        slide_started = self._try_start_slide(keys, move_dir)
+        if slide_started:
+            if abs(self.slide_dir.y) >= abs(self.slide_dir.x):
+                self.slide_position_shift_pending = (
+                    -15 if self.slide_dir.y < 0 else 15
+                )
+            else:
+                self.slide_position_shift_pending = 0
         speed = self._resolve_speed_and_stamina(keys, dt)
 
         direction = self.slide_dir if self.slidetime > 0 else move_dir
@@ -192,49 +214,168 @@ class Player(pygame.sprite.Sprite):
 
         previous_pos = self.pos.copy()
         self._move_and_collide(motion, tilemap)
-        if self.pos != previous_pos:
-            self.image = self.animation.running(dt, direction, self.is_sprinting)
+        slide_image = self.animation.sliding(
+            dt, self.slide_dir, self.slidetime > 0, slide_started
+        )
+        if (
+            self.slide_position_shift_pending
+            and self.animation.slide_direction is None
+        ):
+            self._move_and_collide(
+                pygame.math.Vector2(0, self.slide_position_shift_pending),
+                tilemap,
+            )
+            self.slide_position_shift_pending = 0
+        if slide_image is not None:
+            self.image = slide_image
+        elif self.pos != previous_pos:
+            self.image = self.animation.moving(dt, direction, self.is_sprinting)
         else:
             self.image = self.animation.idle(self.facing)
 
         # Keep pos, hitbox and rect all in sync (midbottom of hitbox)
         self.hitbox.midbottom = (round(self.pos.x), round(self.pos.y))
-        self.rect.midbottom = self.hitbox.midbottom
+        self.rect.size = self.image.get_size()
+        self.rect.midbottom = (
+            self.hitbox.midbottom[0],
+            self.hitbox.midbottom[1] + self.animation.slide_offset_y,
+        )
 
 ###################################################################
 class PlayerAnimationManager:
-    def __init__(self, png):
-        self.png = png
-        self.frames = self.strip_from_sheet((0, 0), (32, 64), 5, 5)
-        self.frame_index = 1
-        self.animation_walk_speed = 0.2
-        self.animation_run_speed = 0.13
-        self.animation_timer = 0.0
-        self.current_direction = None
+    FRAME_SIZE = (32, 64)
 
-        # Frame numbers in the sheet are one-based.
+    def __init__(self, character_assets, clothed):
+        outfit = "clothed" if clothed else "not"
+        self.running_sheets = self._load_sheets(
+            character_assets / "running" / outfit, "running", 5
+        )
+        self.walking_sheets = self._load_sheets(
+            character_assets / "walking" / outfit, "walking", 4
+        )
+        self.sliding_sheets = self._load_sheets(
+            character_assets / "sliding" / outfit, "sliding", 5
+        )
+
         self.idle_frames = {
-            "front": 1,
-            "right": 2,
-            "back": 3,
-            "left": 4,
+            "right": self.running_sheets[0][5],
+            "left": self.running_sheets[0][0],
+            "front": self.running_sheets[0][3],
+            "back": self.running_sheets[0][8],
         }
-        self.run_frames = {
-            "left": (5, 6, 7, 8),
-            "right": (11, 12, 13, 14),
-            "front": (16, 17, 18, 19),
-            "back": (21, 22, 23, 24),
+        self.run_boxes = {
+            "left": (2, 3),
+            "right": (7, 8),
+            "front": (5,),
+            "back": (10,),
+        }
+        self.walk_boxes = {
+            "left": (2,),
+            "right": (4,),
+            "front": (6,),
+            "back": (8,),
+        }
+        self.slide_boxes = {
+            "left": (2, 3),
+            "front": (5,),
+            "right": (7, 8),
+            "back": (9,),
+        }
+        self.run_sequences = {
+            direction: (
+                self._make_wide_sequence(self.running_sheets, boxes)
+                if len(boxes) == 2
+                else self._make_sequence(self.running_sheets, boxes)
+            )
+            for direction, boxes in self.run_boxes.items()
+        }
+        self.walk_sequences = {
+            direction: self._make_sequence(
+                (
+                    self.walking_sheets[:4]
+                    if direction in ("front", "back")
+                    else self.walking_sheets
+                ),
+                (box,),
+            )
+            for direction, (box,) in self.walk_boxes.items()
+        }
+        self.slide_sequences = {
+            direction: (
+                self._make_wide_sequence(self.sliding_sheets, boxes)
+                if len(boxes) == 2
+                else self._make_sequence(self.sliding_sheets, boxes)
+            )
+            for direction, boxes in self.slide_boxes.items()
         }
 
-    def strip_from_sheet(self, start, size, columns, rows=1):
-        # Strips individual frames from a sprite sheet given a start location,
-        # sprite size, and number of columns and rows.
-        frames = []
-        for j in range(rows):
-            for i in range(columns):
-                location = (start[0] + size[0] * i, start[1] + size[1] * j)
-                frames.append(self.png.subsurface(pygame.Rect(location, size)))
-        return frames
+        self.frame_index = 0
+        self.animation_timer = 0.0
+        self.current_animation = None
+        self.slide_direction = None
+        self.slide_frame_index = 0
+        self.slide_timer = 0.0
+        self.slide_exit_started = False
+        self.slide_offset_y = 0
+
+    @classmethod
+    def _load_sheets(cls, directory, prefix, columns):
+        sheet_paths = sorted(directory.glob(f"{prefix}_*.png"))
+        if not sheet_paths:
+            raise FileNotFoundError(f"No {prefix} sprite sheets found in {directory}")
+
+        sheet_frames = []
+        frame_width, frame_height = cls.FRAME_SIZE
+        for sheet_path in sheet_paths:
+            sheet = pygame.image.load(str(sheet_path))
+            if (
+                sheet.get_width() % frame_width
+                or sheet.get_height() % frame_height
+                or sheet.get_width() // frame_width != columns
+            ):
+                raise ValueError(
+                    f"{sheet_path} must contain {columns} columns of "
+                    f"{frame_width}x{frame_height} frames"
+                )
+
+            rows = sheet.get_height() // frame_height
+            frames = []
+            for row in range(rows):
+                for column in range(columns):
+                    box = pygame.Rect(
+                        column * frame_width,
+                        row * frame_height,
+                        frame_width,
+                        frame_height,
+                    )
+                    frames.append(sheet.subsurface(box).copy())
+            sheet_frames.append(frames)
+        return sheet_frames
+
+    @staticmethod
+    def _make_sequence(sheets, boxes):
+        return [
+            sheet[box - 1] for sheet in sheets for box in boxes
+        ]
+
+    @classmethod
+    def _make_wide_sequence(cls, sheets, boxes):
+        frame_width, frame_height = cls.FRAME_SIZE
+        sequence = []
+        for sheet in sheets:
+            frame = pygame.Surface(
+                (frame_width * len(boxes), frame_height), pygame.SRCALPHA
+            )
+            for index, box in enumerate(boxes):
+                frame.blit(sheet[box - 1], (index * frame_width, 0))
+            bounds = frame.get_bounding_rect()
+            if bounds.width:
+                centered = pygame.Surface(frame.get_size(), pygame.SRCALPHA)
+                offset_x = (frame_width * len(boxes) - bounds.width) // 2 - bounds.x
+                centered.blit(frame, (offset_x, 0))
+                frame = centered
+            sequence.append(frame)
+        return sequence
 
     @staticmethod
     def _direction_key(direction):
@@ -242,12 +383,20 @@ class PlayerAnimationManager:
             return "right" if direction.x > 0 else "left"
         return "front" if direction.y > 0 else "back"
 
-    def running(self, dt, direction, is_sprinting):
+    def moving(self, dt, direction, is_sprinting):
         direction_key = self._direction_key(direction)
-        sequence = self.run_frames[direction_key]
-        frame_duration = self.animation_run_speed if is_sprinting else self.animation_walk_speed
-        if direction_key != self.current_direction:
-            self.current_direction = direction_key
+        if is_sprinting:
+            sequence = self.run_sequences[direction_key]
+            frame_duration = 1 / 12
+            animation_key = ("running", direction_key)
+        else:
+            sequence = self.walk_sequences[direction_key]
+            frame_rate = 8 if direction_key in ("front", "back") else 9
+            frame_duration = 1 / frame_rate
+            animation_key = ("walking", direction_key)
+
+        if animation_key != self.current_animation:
+            self.current_animation = animation_key
             self.frame_index = 0
             self.animation_timer = 0.0
         self.animation_timer += dt
@@ -255,11 +404,74 @@ class PlayerAnimationManager:
             self.animation_timer -= frame_duration
             self.frame_index = (self.frame_index + 1) % len(sequence)
 
-        return self.frames[sequence[self.frame_index]]
+        return sequence[self.frame_index]
+
+    def sliding(self, dt, direction, is_sliding, started):
+        if started:
+            self.slide_direction = self._direction_key(direction)
+            self.slide_frame_index = 0
+            self.slide_timer = 0.0
+            self.slide_exit_started = False
+            self.current_animation = ("sliding", self.slide_direction)
+
+        if self.slide_direction is None:
+            self.slide_offset_y = 0
+            return None
+
+        sequence = self.slide_sequences[self.slide_direction]
+        frame_rate = {
+            "left": 10,
+            "right": 10,
+            "front": 10,
+            "back": 8,
+        }[self.slide_direction]
+        frame_duration = 1 / frame_rate
+
+        if is_sliding:
+            if self.slide_frame_index < 2:
+                self.slide_timer += dt
+                while (
+                    self.slide_timer >= frame_duration
+                    and self.slide_frame_index < 2
+                ):
+                    self.slide_timer -= frame_duration
+                    self.slide_frame_index += 1
+                if self.slide_frame_index == 2:
+                    self.slide_timer = 0.0
+            self._update_slide_offset()
+            return sequence[self.slide_frame_index]
+
+        if not self.slide_exit_started:
+            self.slide_exit_started = True
+            self.slide_frame_index = 3
+            self.slide_timer = 0.0
+            self._update_slide_offset()
+            return sequence[self.slide_frame_index]
+
+        self.slide_timer += dt
+        while self.slide_timer >= frame_duration:
+            self.slide_timer -= frame_duration
+            if self.slide_frame_index < 4:
+                self.slide_frame_index += 1
+            else:
+                self.slide_direction = None
+                self.current_animation = None
+                self.slide_offset_y = 0
+                return None
+        self._update_slide_offset()
+        return sequence[self.slide_frame_index]
+
+    def _update_slide_offset(self):
+        offsets = {1: 18, 2: 25, 3: 18}
+        self.slide_offset_y = (
+            offsets.get(self.slide_frame_index, 0)
+            if self.slide_direction == "front"
+            else 0
+        )
 
     def idle(self, direction):
         direction_key = self._direction_key(direction)
-        self.current_direction = None
-        self.frame_index = self.idle_frames[direction_key]
+        self.current_animation = None
+        self.frame_index = 0
         self.animation_timer = 0.0
-        return self.frames[self.frame_index]
+        return self.idle_frames[direction_key]
