@@ -6,7 +6,7 @@ from states.video_state import VideoState
 
 class FinalMissionConvoX0(VideoState):
     def __init__(self):
-        super().__init__("assets/videos/FinalMissionConvoX0.mp4", start_delay=0)
+        super().__init__("assets/videos/ZeroAndXConvo.mp4", start_delay=0)
 
     def on_finished(self):
         state_manager.replace(GetHiredIntroVideo())
