@@ -58,6 +58,7 @@ ESC menu to load another level.
 | Strg | Slide while sprinting |
 | R | Reload your pistol if you have ammunition in your inventory |
 | Esc | Open the pause menu |
+| 5x I | TESTING ONLY, activates "God Mode" |
 
 # Important Links
 
