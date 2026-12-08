@@ -44,6 +44,7 @@ def main():
         "--onedir",
         "--noconfirm",             # overwrite old dist/AgentZero without asking
         "--clean",                 # clear PyInstaller's cache
+        "--collect-submodules", "world.interactibles", # include interactibles, which are dynamically lazy-loaded
     ]
     print("Running:", " ".join(cmd))
     subprocess.run(cmd, check=True)
