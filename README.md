@@ -2,7 +2,7 @@
 
 # Installation
 
-## Installation via GitHub Releases (Windows Only):
+## Native Installation (Windows Only):
 ### 1. Download ZIP
 Go to [the latest release](https://github.com/paulwinterberg/agent-zero/releases/latest) and download the `AgentZero.zip` file. You can also download the ZIP from our official [website](https://paulwinterberg.github.io/agent-zero).
 
