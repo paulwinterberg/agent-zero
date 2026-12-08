@@ -1,6 +1,23 @@
 import pygame
+from world.interactibles.hqbomb import HQBomb
+from world.interactibles.tutorialescapeheli import TutorialEscapeHeli
+from world.interactibles.tutorialradiotower import TutorialRadioTower
+from world.interactibles.hint import Hint
+from world.interactibles.finalmissionagentxdoor import FinalMissionAgentXDoor
+from world.interactibles.containerdoor import ContainerDoor
 from world.interactibles.button import Button
 from world.interactibles.door import Door
+
+INTERACTIBLE_MAP = {
+    "Button": Button,
+    "ContainerDoor": ContainerDoor,
+    "Door": Door,
+    "FinalMissionAgentXDoor": FinalMissionAgentXDoor,
+    "Hint": Hint,
+    "HQBomb": HQBomb,
+    "TutorialEscapeHeli": TutorialEscapeHeli,
+    "TutorialRadioTower": TutorialRadioTower
+}
 
 
 class InteractionManager:
@@ -121,37 +138,32 @@ class InteractionManager:
     def _load_interactible(self, interaction_obj):
         """Lädt oder cached eine Interactible-Instanz basierend auf 'InteractibleClass' Property."""
         obj_name = interaction_obj.get("name", "Unknown")
-        
+
         if obj_name in self.interactible_instances:
             return self.interactible_instances[obj_name]
-        
-        try:
-            class_name = interaction_obj["properties"].get("InteractibleClass")
-            if not class_name:
-                return None
-            
-            # Dynamischer Import: world.interactibles.{classname_lowercase}.{ClassName}
-            module_name = class_name.lower()
-            module = __import__(f"world.interactibles.{module_name}", fromlist=[class_name])
-            interactible_class = getattr(module, class_name)
-            
-            # Instanz erstellen und konfigurieren
-            instance = interactible_class()
-            if hasattr(instance, "set_object_name"):
-                instance.set_object_name(obj_name)
-            if "sprites" in interaction_obj:
-                instance.set_sprites(interaction_obj["sprites"], interaction_obj.get("properties"))
-            if hasattr(instance, 'set_tilemap'):
-                instance.set_tilemap(self.tilemap)
-            if hasattr(instance, "set_interaction_manager"):
-                instance.set_interaction_manager(self)
-            
-            self.interactible_instances[obj_name] = instance
-            return instance
-            
-        except (ImportError, AttributeError) as e:
-            print(f"Fehler beim Laden von '{obj_name}': {e}")
+
+        class_name = interaction_obj.get("properties", {}).get("InteractibleClass")
+        if not class_name:
             return None
+
+        interactible_class = INTERACTIBLE_MAP.get(class_name)
+        if interactible_class is None:
+            print(f"Fehler beim Laden von '{obj_name}': Unbekannte InteractibleClass '{class_name}'")
+            return None
+
+        # Instanz erstellen und konfigurieren
+        instance = interactible_class()
+        if hasattr(instance, "set_object_name"):
+            instance.set_object_name(obj_name)
+        if "sprites" in interaction_obj:
+            instance.set_sprites(interaction_obj["sprites"], interaction_obj.get("properties"))
+        if hasattr(instance, "set_tilemap"):
+            instance.set_tilemap(self.tilemap)
+        if hasattr(instance, "set_interaction_manager"):
+            instance.set_interaction_manager(self)
+
+        self.interactible_instances[obj_name] = instance
+        return instance
 
     
     def get_nearest_interaction(self):

@@ -32,7 +32,6 @@ _internal folder together. The game will not work if they are separated.
 ROOT = Path(__file__).resolve().parent.parent
 os.chdir(ROOT)  # make all relative paths resolve from the project root
 
-
 def main():
     # 1) Run PyInstaller (no --add-data; folders are copied manually below)
     cmd = [
@@ -44,7 +43,6 @@ def main():
         "--onedir",
         "--noconfirm",             # overwrite old dist/AgentZero without asking
         "--clean",                 # clear PyInstaller's cache
-        "--collect-submodules", "world.interactibles", # include interactibles, which are dynamically lazy-loaded
     ]
     print("Running:", " ".join(cmd))
     subprocess.run(cmd, check=True)
