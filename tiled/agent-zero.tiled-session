@@ -4,6 +4,13 @@
         "width": 2
     },
     "activeFile": "",
+    "console.history": [
+        "console.log",
+        "console.log(\"Hello, world\")",
+        "(function () {\n  const map = tiled.activeAsset;\n  if (!map || !map.isTileMap) return tiled.alert(\"Open a map first\");\n\n  function find(layers) {\n    for (const l of layers) {\n      if (l.isObjectLayer && l.name === \"Spawns\") return l;\n      if (l.isGroupLayer) { const f = find(l.layers); if (f) return f; }\n    }\n    return null;\n  }\n  const layer = find(map.layers);\n  if (!layer) return tiled.alert('No object layer named \"Spawns\"');\n\n  const taken = new Set(layer.objects.map(o => o.name));\n  const groups = {};\n  for (const o of layer.objects)\n    if (o.name.startsWith(\"Enemy\")) (groups[o.name] = groups[o.name] || []).push(o);\n\n  let count = 0;\n  map.macro(\"Number duplicate enemies\", () => {\n    for (const name of Object.keys(groups)) {\n      const objs = groups[name];\n      if (objs.length < 2) continue;\n      let n = 1;\n      for (const o of objs) {\n        while (taken.has(name + n)) n++;\n        o.name = name + n;\n        taken.add(o.name);\n        count++;\n      }\n    }\n  });\n  tiled.log(\"Renamed \" + count + \" objects\");\n})();",
+        "(function () {\n  const map = tiled.activeAsset;\n  if (!map || !map.isTileMap) return tiled.alert(\"Open a map first\");\n\n  function find(layers) {\n    for (const l of layers) {\n      if (l.isObjectLayer && l.name === \"Spawns\") return l;\n      if (l.isGroupLayer) { const f = find(l.layers); if (f) return f; }\n    }\n    return null;\n  }\n  const layer = find(map.layers);\n  if (!layer) return tiled.alert('No object layer named \"Spawns\"');\n\n  const taken = new Set(layer.objects.map(o => o.name));\n  const groups = {};\n  for (const o of layer.objects)\n    if (o.name.startsWith(\"Enemy\")) (groups[o.name] = groups[o.name] || []).push(o);\n\n  let count = 0;\n  map.macro(\"Number duplicate enemies\", () => {\n    for (const name of Object.keys(groups)) {\n      const objs = groups[name];\n      if (objs.length < 2) continue;\n      let n = 1;\n      for (const o of objs) {\n        while (taken.has(name + n)) n++;\n        o.name = name + n;\n        taken.add(o.name);\n        count++;\n      }\n    }\n  });\n  tiled.log(\"Renamed \" + count + \" objects\");\n})();",
+        "(function () {\n  const map = tiled.activeAsset;\n  if (!map || !map.isTileMap) return tiled.alert(\"Open a map first\");\n\n  function find(layers) {\n    for (const l of layers) {\n      if (l.isObjectLayer && l.name === \"Spawns\") return l;\n      if (l.isGroupLayer) { const f = find(l.layers); if (f) return f; }\n    }\n    return null;\n  }\n  const layer = find(map.layers);\n  if (!layer) return tiled.alert('No object layer named \"Spawns\"');\n\n  const taken = new Set(layer.objects.map(o => o.name));\n  const groups = {};\n  for (const o of layer.objects)\n    if (o.name.startsWith(\"Enemy\")) (groups[o.name] = groups[o.name] || []).push(o);\n\n  let count = 0;\n  map.macro(\"Number duplicate enemies\", () => {\n    for (const name of Object.keys(groups)) {\n      const objs = groups[name];\n      if (objs.length < 2) continue;\n      let n = 1;\n      for (const o of objs) {\n        while (taken.has(name + n)) n++;\n        o.name = name + n;\n        taken.add(o.name);\n        count++;\n      }\n    }\n  });\n  tiled.log(\"Renamed \" + count + \" objects\");\n})();"
+    ],
     "expandedProjectPaths": [
         "tilesets",
         "."
@@ -53,11 +60,11 @@
                 7,
                 13
             ],
-            "scale": 5.5,
-            "selectedLayer": 5,
+            "scale": 1.5,
+            "selectedLayer": 7,
             "viewCenter": {
-                "x": 413.0909090909091,
-                "y": 182.63636363636363
+                "x": 456.66666666666663,
+                "y": 514.3333333333334
             }
         },
         "C:/Users/Paul/Documents/GitHub/agent-zero/assets/levels/hq_lobby.tmx#Interior": {
@@ -93,11 +100,11 @@
             "expandedObjectLayers": [
                 6
             ],
-            "scale": 3,
-            "selectedLayer": 4,
+            "scale": 0.75,
+            "selectedLayer": 8,
             "viewCenter": {
-                "x": 1971.3333333333333,
-                "y": 1764.5
+                "x": 1501.3333333333333,
+                "y": 1913.9999999999998
             }
         },
         "C:/Users/Paul/Documents/GitHub/agent-zero/assets/levels/tutorial.tmx#Heli": {
