@@ -1,4 +1,5 @@
 import math
+from pathlib import Path
 
 import pygame
 import pyscroll
@@ -9,6 +10,10 @@ from globals import globs
 from entities.player.player import Player
 from world.tilemap import TileMap
 import core.screen as screen_module
+
+ASSETS_FOLDER = (
+    Path(__file__).resolve().parents[2] / "assets"
+)
 
 screen: pygame.Surface
 ui_manager: pygame_gui.UIManager
@@ -27,7 +32,7 @@ def init():
 
     screen_size = screen_module.get_screen_size()
 
-    ui_manager = pygame_gui.UIManager((screen_size.x, screen_size.y), 'assets/themes/ui_theme.json')
+    ui_manager = pygame_gui.UIManager((screen_size.x, screen_size.y), ASSETS_FOLDER / "themes" / "ui_theme.json")
 
 def start_loop(tickFunc):
     global running
