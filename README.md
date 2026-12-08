@@ -27,17 +27,13 @@ Run `python main/main.py`
 
 ### 4. Build the project (Optional)
 *Note: this will only work on Windows. If you're on Linux or iOS, you can run the project using python main/main.py* <br> <br>
-If you'd like to build the project into a native executable, run `python tools/build.py`. The build will
+If you'd like to build the project as a native executable, run `python tools/build.py`. The build will
 be located in the local-artifacts folder as AgentZero.zip
 
 # In-game menus
 Press ESC to open the pause menu, where you can access the shop and volume settings.
-Enemy kills earn 50 coins. The shop sells ammunition for 300 coins, Pistol for
-400 coins, Pistol+ for 1,000 coins, Pistol+max for 5,000 coins, Healing for 150
-coins, Magic Powder for 400 coins, Energy for 150 coins, and Smoke Bombs for 200
-coins. Healing, Magic Powder, and Smoke Bombs stack up to five. Use them with
-right-click; Healing restores up to 50 health per use. Select Levels in the
-ESC menu to load another level.
+Enemy kills earn 50 coins. The shop sells various items that can be helpful during gameplay. 
+Select Levels in the ESC menu to load another level.
 
 # How to Move and Interact
 | Key / Input | Action |
@@ -61,17 +57,9 @@ ESC menu to load another level.
 | 5x I | TESTING ONLY, activates "God Mode" |
 
 # Important Links
-
-https://trello.com/b/JXelqW3A/game #Projektideen
-https://www.pixilart.com/draw #Assets erstellen
-
+Trello und Kanban Board: <br>
+https://trello.com/b/JXelqW3A/game
 
 # To merge main branch into current branch:
-Run `python tools/merge_main.py` to merge `origin/main` into the current branch.
+Run `python tools/merge_main.py` to merge `origin/main` into the current branch. <br>
 Optionally pass a branch name to check it out first: `python tools/merge_main.py <branchname>`.
-On Linux, use `python3` if `python` does not point to Python 3.
-
-# To run the code
-open new codespace in browser: <br>
-type "pip install -r requirements.txt" into terminal <br>
-run code by inputting "python main/main.py" into terminal <br>
