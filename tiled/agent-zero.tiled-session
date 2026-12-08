@@ -50,13 +50,14 @@
         },
         "C:/Users/Paul/Documents/GitHub/agent-zero/assets/levels/hq_lobby.tmx": {
             "expandedObjectLayers": [
-                7
+                7,
+                13
             ],
-            "scale": 2,
-            "selectedLayer": 8,
+            "scale": 5.5,
+            "selectedLayer": 5,
             "viewCenter": {
-                "x": 175,
-                "y": 466.5
+                "x": 413.0909090909091,
+                "y": 182.63636363636363
             }
         },
         "C:/Users/Paul/Documents/GitHub/agent-zero/assets/levels/hq_lobby.tmx#Interior": {
@@ -69,6 +70,9 @@
             "scaleInDock": 1
         },
         "C:/Users/Paul/Documents/GitHub/agent-zero/assets/levels/hq_lobby.tmx#Walls": {
+            "scaleInDock": 1
+        },
+        "C:/Users/Paul/Documents/GitHub/agent-zero/assets/levels/hq_lobby.tmx#bomb": {
             "scaleInDock": 1
         },
         "C:/Users/Paul/Documents/GitHub/agent-zero/assets/levels/testlevel.tmx": {
@@ -89,11 +93,11 @@
             "expandedObjectLayers": [
                 6
             ],
-            "scale": 2,
+            "scale": 3,
             "selectedLayer": 4,
             "viewCenter": {
-                "x": 1345.5,
-                "y": 2492.25
+                "x": 1971.3333333333333,
+                "y": 1764.5
             }
         },
         "C:/Users/Paul/Documents/GitHub/agent-zero/assets/levels/tutorial.tmx#Heli": {
@@ -206,10 +210,14 @@
         "tilesets/containermap.tsx": {
             "scaleInDock": 1,
             "scaleInEditor": 1
+        },
+        "tilesets/walls.tsx": {
+            "scaleInDock": 1,
+            "scaleInEditor": 1
         }
     },
     "last.externalTilesetPath": "C:/Users/Paul/Documents/GitHub/agent-zero/tiled/tilesets",
-    "last.imagePath": "C:/Users/Paul/Documents/GitHub/agent-zero/tiled/tilesets/basic_pixel_art_topdown",
+    "last.imagePath": "C:/Users/Paul/Documents/GitHub/agent-zero/tiled/tilesets",
     "map.fixedSize": true,
     "map.height": 100,
     "map.lastUsedFormat": "tmx",
@@ -219,6 +227,8 @@
     "project": "agent-zero.tiled-project",
     "property.type": "string",
     "recentFiles": [
+        "C:/Users/Paul/Documents/GitHub/agent-zero/assets/levels/hq_lobby.tmx",
+        "tilesets/walls.tsx",
         "C:/Users/Paul/Documents/GitHub/agent-zero/assets/levels/tutorial.tmx",
         "C:/Users/Paul/Documents/GitHub/agent-zero/assets/levels/final_mission_compound.tmx",
         "H:/GitHub/agent-zero/assets/levels/containership.tmx",
@@ -228,11 +238,9 @@
         "H:/GitHub/agent-zero/assets/levels/tutorial.tmx",
         "H:/GitHub/agent-zero/assets/levels/testlevel.tmx",
         "C:/Users/Paul/Documents/GitHub/agent-zero/assets/levels/containership.tmx",
-        "C:/Users/Paul/Documents/GitHub/agent-zero/assets/levels/testlevel.tmx",
-        "H:/GitHub/agent-zero/assets/levels/hq_lobby.tmx",
-        "C:/Users/Paul/Documents/GitHub/agent-zero/assets/levels/hq_lobby.tmx"
+        "C:/Users/Paul/Documents/GitHub/agent-zero/assets/levels/testlevel.tmx"
     ],
-    "tileset.embedInMap": false,
+    "tileset.embedInMap": true,
     "tileset.lastUsedFilter": "All Files (*)",
     "tileset.lastUsedFormat": "tsx"
 }
