@@ -57,9 +57,9 @@ Select Levels in the ESC menu to load another level.
 | 5x I | TESTING ONLY, activates "God Mode" |
 
 # Important Links
-Trello und Kanban Board: <br>
-https://trello.com/b/JXelqW3A/game
+[Trello und Kanban Board](https://trello.com/invite/b/6a869eb7d8df716f58013d79/ATTI82bc1ad52be623a3ad70e4960448f472EAE2DDB6/game)
 
-# To merge main branch into current branch:
+# Additional Tools
+## To merge main branch into current branch:
 Run `python tools/merge_main.py` to merge `origin/main` into the current branch. <br>
 Optionally pass a branch name to check it out first: `python tools/merge_main.py <branchname>`.
