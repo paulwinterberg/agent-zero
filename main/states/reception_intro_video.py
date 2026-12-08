@@ -6,7 +6,7 @@ from states.video_state import VideoState
 
 class ReceptionIntroVideo(VideoState):
     def __init__(self):
-        super().__init__("assets/videos/reception_intro.mp4", start_delay=5)
+        super().__init__("assets/videos/AgentZeroReceptionScene.mp4", start_delay=5)
 
     def on_finished(self):
         state_manager.replace(GetHiredIntroVideo())
