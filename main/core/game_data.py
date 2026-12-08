@@ -5,7 +5,7 @@ from typing import Any, Dict, Optional
 
 
 DEFAULT_GAME_DATA: Dict[str, Any] = {
-    "has_played": True,
+    "has_played": False,
     "completed_levels": {},
 }
 
