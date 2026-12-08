@@ -5,8 +5,8 @@
     },
     "activeFile": "",
     "expandedProjectPaths": [
-        ".",
-        "tilesets"
+        "tilesets",
+        "."
     ],
     "file.lastUsedOpenFilter": "All Files (*)",
     "fileStates": {
@@ -58,6 +58,9 @@
                 "x": 175,
                 "y": 466.5
             }
+        },
+        "C:/Users/Paul/Documents/GitHub/agent-zero/assets/levels/hq_lobby.tmx#Interior": {
+            "scaleInEditor": 1
         },
         "C:/Users/Paul/Documents/GitHub/agent-zero/assets/levels/hq_lobby.tmx#StoneGround": {
             "scaleInDock": 1
@@ -205,6 +208,7 @@
             "scaleInEditor": 1
         }
     },
+    "last.externalTilesetPath": "C:/Users/Paul/Documents/GitHub/agent-zero/tiled/tilesets",
     "last.imagePath": "C:/Users/Paul/Documents/GitHub/agent-zero/tiled/tilesets/basic_pixel_art_topdown",
     "map.fixedSize": true,
     "map.height": 100,
@@ -228,6 +232,7 @@
         "H:/GitHub/agent-zero/assets/levels/hq_lobby.tmx",
         "C:/Users/Paul/Documents/GitHub/agent-zero/assets/levels/hq_lobby.tmx"
     ],
-    "tileset.embedInMap": true,
+    "tileset.embedInMap": false,
+    "tileset.lastUsedFilter": "All Files (*)",
     "tileset.lastUsedFormat": "tsx"
 }

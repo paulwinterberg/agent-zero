@@ -1,11 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<map version="1.10" tiledversion="1.12.2" orientation="orthogonal" renderorder="right-down" width="26" height="45" tilewidth="32" tileheight="32" infinite="0" nextlayerid="22" nextobjectid="515">
- <tileset firstgid="1" name="Interior" tilewidth="32" tileheight="32" tilecount="224" columns="16">
-  <image source="Interior.png" width="512" height="448"/>
- </tileset>
- <tileset firstgid="225" name="walls" tilewidth="32" tileheight="32" tilecount="256" columns="16">
-  <image source="TX Tileset Wall.png" width="512" height="512"/>
- </tileset>
+<map version="1.10" tiledversion="1.11.2" orientation="orthogonal" renderorder="right-down" width="26" height="45" tilewidth="32" tileheight="32" infinite="0" nextlayerid="22" nextobjectid="515">
+ <tileset firstgid="1" source="../../tiled/tilesets/InteriorTutorial.tsx"/>
+ <tileset firstgid="225" source="../../tiled/tilesets/walls.tsx"/>
  <group id="10" name="Floor">
   <layer id="1" name="Floor" width="26" height="45">
    <data encoding="csv">
