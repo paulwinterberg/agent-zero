@@ -182,6 +182,7 @@ class Pistol(Tools):
         self.damage = damage
         
         self.sound = audio.load_sfx("pistol_shot.mp3")
+        self.sound.set_volume(0.3)
 
     def fire(self, position, target, tilemap, target_enemies_only=False):
         self.sound.play()

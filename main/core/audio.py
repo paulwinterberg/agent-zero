@@ -69,7 +69,7 @@ def stop_all(fade_ms: int = 0):
         pygame.mixer.stop()                  # stops all sound channels immediately
         pygame.mixer.music.stop()            # stops streamed music immediately
 
-def load_sfx(name: str):
+def load_sfx(name: str) -> pygame.Sound:
     return load_sound(SFX_PATH + "/" + name)
 
 def load_sound(path: str):
