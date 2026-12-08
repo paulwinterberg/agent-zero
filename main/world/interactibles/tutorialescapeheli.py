@@ -1,5 +1,5 @@
 from core import state_manager, game_data
-from states.reception_intro_video import ReceptionIntroVideo
+from states.intro_menu import IntroMenu
 from world.interactibles.interactible import Interactible
 
 
@@ -13,4 +13,4 @@ class TutorialEscapeHeli(Interactible):
         data["completed_levels"]["tutorial"] = True
         game_data.save_game_data(data)
         
-        state_manager.replace(ReceptionIntroVideo())
+        state_manager.replace(IntroMenu())
