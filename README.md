@@ -4,7 +4,7 @@
 
 ## Installation via GitHub Releases (Windows Only):
 ### 1. Download ZIP
-Go to https://github.com/paulwinterberg/agent-zero and download the ZIP file found in the latest release.
+Go to [the latest release](https://github.com/paulwinterberg/agent-zero/releases/latest) and download the AgentZero.zip file. You can also download the ZIP from our official [website](https://paulwinterberg.github.io/agent-zero).
 
 ### 2. Extract ZIP
 Extract the ZIP to its own folder somewhere using 'Extract All.'
