@@ -35,6 +35,11 @@ Press ESC to open the pause menu, where you can access the shop and volume setti
 Enemy kills earn 50 coins. The shop sells various items that can be helpful during gameplay. 
 Select Levels in the ESC menu to load another level.
 
+# Difficulty
+Open Settings from the ESC menu and select Difficulty; use left/right to switch
+between Easy (1,000 health, 50% enemy accuracy), Normal (500 health, 75%),
+and Hard (200 health, 100%). The change applies immediately.
+
 # How to Move and Interact
 | Key / Input | Action |
 |---|---|

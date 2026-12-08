@@ -659,9 +659,27 @@ class Gameplay(GameState):
     def _update_pause_menu(self, events):
         for event in events:
             if event.type == pygame.KEYDOWN:
-                if self.pause_page == "settings" and event.key in (pygame.K_LEFT, pygame.K_a):
+                if (
+                    self.pause_page == "settings"
+                    and self.pause_menu_selected_index == 0
+                    and event.key in (pygame.K_LEFT, pygame.K_a)
+                ):
+                    self._change_difficulty(-1)
+                elif (
+                    self.pause_page == "settings"
+                    and self.pause_menu_selected_index == 0
+                    and event.key in (pygame.K_RIGHT, pygame.K_d)
+                ):
+                    self._change_difficulty(1)
+                elif (
+                    self.pause_page == "settings"
+                    and event.key in (pygame.K_LEFT, pygame.K_a)
+                ):
                     audio.set_master_volume(audio.master_volume - 0.1)
-                elif self.pause_page == "settings" and event.key in (pygame.K_RIGHT, pygame.K_d):
+                elif (
+                    self.pause_page == "settings"
+                    and event.key in (pygame.K_RIGHT, pygame.K_d)
+                ):
                     audio.set_master_volume(audio.master_volume + 0.1)
                 elif event.key in (pygame.K_UP, pygame.K_w):
                     self.pause_menu_selected_index = (self.pause_menu_selected_index - 1) % len(self.pause_buttons)
@@ -694,6 +712,10 @@ class Gameplay(GameState):
         button_height = min(56, spacing - 8)
         x = (width - button_width) // 2
         start_y = max(30, (height - (len(labels) - 1) * spacing - button_height) / 2)
+        if self.pause_page == "settings":
+            start_y = min(220, height * 0.35)
+            spacing = min(76, (height - start_y - 40) / max(1, len(labels) - 1))
+            button_height = min(56, spacing - 8)
         self.pause_buttons = [
             pygame.Rect(x, round(start_y + offset * spacing), button_width, button_height)
             for offset in range(len(labels))
@@ -796,15 +818,24 @@ class Gameplay(GameState):
             else:
                 self.pause_page = "main"
                 self.pause_menu_selected_index = 0
-        elif index == 0:
+        elif self.pause_page == "settings" and index == 0:
+            self._change_difficulty(1)
+        elif self.pause_page == "settings" and index == 1:
             audio.set_master_volume(audio.master_volume - 0.1)
-        elif index == 1:
+        elif self.pause_page == "settings" and index == 2:
             audio.set_master_volume(audio.master_volume + 0.1)
         else:
             self.pause_page = "main"
             self.pause_menu_selected_index = 0
 
         self._layout_pause_buttons(pygame.display.get_surface().get_size())
+
+    def _change_difficulty(self, direction):
+        difficulties = tuple(settings.DIFFICULTY_PRESETS)
+        current_index = difficulties.index(settings.DIFFICULTY)
+        difficulty = difficulties[(current_index + direction) % len(difficulties)]
+        settings.set_difficulty(difficulty)
+        self.player.set_max_health(settings.PLAYER_HEALTH)
 
     def _pause_labels(self):
         if self.pause_page == "shop":
@@ -822,7 +853,12 @@ class Gameplay(GameState):
         if self.pause_page == "levels":
             return tuple(label for _, label in self.LEVEL_OPTIONS) + ("Back",)
         if self.pause_page == "settings":
-            return ("Volume -", "Volume +", "Back")
+            return (
+                f"Difficulty: {settings.DIFFICULTY.title()} (A/D)",
+                "Volume -",
+                "Volume +",
+                "Back",
+            )
         return ("Resume", "Shop", "Settings", "Levels", "Restart Level")
 
     def _draw_pause_menu(self, screen):
@@ -847,12 +883,22 @@ class Gameplay(GameState):
             )
             screen.blit(money, money.get_rect(center=(screen.get_width() // 2, 165)))
         elif self.pause_page == "settings":
+            difficulty = self.money_font.render(
+                f"Health: {int(settings.PLAYER_HEALTH)}  |  Enemy accuracy: "
+                f"{round(settings.ENEMY_AIM_ACCURACY * 100)}%",
+                True,
+                (255, 219, 88),
+            )
+            screen.blit(
+                difficulty,
+                difficulty.get_rect(center=(screen.get_width() // 2, 165)),
+            )
             volume = self.money_font.render(
                 f"Volume: {round(audio.master_volume * 100)}%",
                 True,
                 (255, 219, 88),
             )
-            screen.blit(volume, volume.get_rect(center=(screen.get_width() // 2, 165)))
+            screen.blit(volume, volume.get_rect(center=(screen.get_width() // 2, 195)))
 
         for index, rect in enumerate(self.pause_buttons):
             selected = index == self.pause_menu_selected_index

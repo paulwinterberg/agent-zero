@@ -7,7 +7,6 @@ from world.interactibles.interactible import Interactible
 
 class Door(Interactible):
     PUZZLE_DOOR_NAMES = ("IronDoor2", "IronDoor3", "IronDoor4")
-    HITBOX_HEIGHT = 5
 
     def __init__(self):
         super().__init__()
@@ -15,94 +14,44 @@ class Door(Interactible):
         self.locked = False
         self.lock_visible = False
         self.locked_images = []
-        self.upper_collision = None
 
     def set_tilemap(self, tilemap):
+        if self.tilemap is not None:
+            self.tilemap.collision_rects[:] = [
+                rect
+                for rect in self.tilemap.collision_rects
+                if all(rect is not door_rect for door_rect in self.collision_rects)
+            ]
+
         self.tilemap = tilemap
         self.collision_rects = []
-        if self.bounds and self.tilemap:
-            if self.sprites:
-                bottom = max(sprite.rect.bottom for sprite in self.sprites)
-                bottom_rects = [
-                    sprite.rect for sprite in self.sprites
-                    if sprite.rect.bottom == bottom
-                ]
-                bottom_collision = bottom_rects[0].unionall(bottom_rects[1:])
-                self.collision_rects = [bottom_collision]
-                upper_collision = pygame.Rect(
-                    self.bounds.left,
-                    self.bounds.top,
-                    self.bounds.width,
-                    bottom_collision.top - self.bounds.top,
-                )
-                self.tilemap.collision_rects = [
-                    piece
-                    for rect in self.tilemap.collision_rects
-                    for piece in self._subtract_rect(rect, self.bounds)
-                ]
-                self.upper_collision = upper_collision
-                bottom_collision.top = bottom_collision.bottom - self.HITBOX_HEIGHT
-                self.collision_rects = [bottom_collision]
+        if self.bounds and self.sprites:
+            bottom = max(sprite.rect.bottom for sprite in self.sprites)
+            bottom_rects = [
+                sprite.rect for sprite in self.sprites
+                if sprite.rect.bottom == bottom
+            ]
+            bottom_collision = bottom_rects[0].unionall(bottom_rects[1:])
+            bottom_collision.top = (
+                bottom - max(rect.height for rect in bottom_rects)
+            )
+            self.collision_rects = [bottom_collision]
             self._sync_collision_state()
 
-    @staticmethod
-    def _subtract_rect(rect, cutout):
-        overlap = rect.clip(cutout)
-        if overlap.width <= 0 or overlap.height <= 0:
-            return [rect]
-
-        return [
-            piece
-            for piece in (
-                pygame.Rect(rect.left, rect.top, rect.width, overlap.top - rect.top),
-                pygame.Rect(rect.left, overlap.bottom, rect.width, rect.bottom - overlap.bottom),
-                pygame.Rect(rect.left, overlap.top, overlap.left - rect.left, overlap.height),
-                pygame.Rect(overlap.right, overlap.top, rect.right - overlap.right, overlap.height),
-            )
-            if piece.width > 0 and piece.height > 0
-        ]
-
     def _sync_collision_state(self):
-        if not self.tilemap or not self.collision_rects:
+        if not self.tilemap:
             return
 
         if self.state == "open":
-            self.tilemap.collision_rects = [
-                rect for rect in self.tilemap.collision_rects
+            self.tilemap.collision_rects[:] = [
+                rect
+                for rect in self.tilemap.collision_rects
                 if all(rect is not door_rect for door_rect in self.collision_rects)
             ]
         else:
-            for rect in self.collision_rects:
-                if all(rect is not existing for existing in self.tilemap.collision_rects):
-                    self.tilemap.collision_rects.append(rect)
-
-    def _sync_container_collision_state(self):
-        if not self.tilemap or not self.collision_rects:
-            return
-
-        if self.state == "open":
-            self.tilemap.collision_rects = [
-                rect for rect in self.tilemap.collision_rects
-                if rect not in self.collision_rects
-                and not (
-                    self.upper_collision
-                    and rect.colliderect(self.upper_collision)
-                )
-            ]
-            self.tilemap.collision_rects = [
-                rect for rect in self.tilemap.collision_rects
-                if not rect.colliderect(self.bounds)
-            ]
-        else:
-            if self.upper_collision:
-                self.tilemap.collision_rects = [
-                    rect for rect in self.tilemap.collision_rects
-                    if rect not in (self.upper_collision,)
-                    and not rect.colliderect(self.upper_collision)
-                ]
-            for rect in self.collision_rects:
-                if rect not in self.tilemap.collision_rects:
-                    self.tilemap.collision_rects.append(rect)
+            for door_rect in self.collision_rects:
+                if all(door_rect is not rect for rect in self.tilemap.collision_rects):
+                    self.tilemap.collision_rects.append(door_rect)
 
     def set_sprites(self, sprites, properties=None):
         """Speichert Sprites und erstellt open_images Variante."""

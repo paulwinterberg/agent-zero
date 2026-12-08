@@ -68,7 +68,11 @@ class Player(pygame.sprite.Sprite):
         self.dead = True
 
     def get_health_percent(self):
-        return self.health / settings.PLAYER_HEALTH
+        return self.health / self.max_health
+
+    def set_max_health(self, max_health):
+        self.max_health = max_health
+        self.health = min(self.health, self.max_health)
 
     def stun(self, amount_time: float = 2.0):
             self.stun_time = amount_time

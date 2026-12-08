@@ -44,7 +44,6 @@ TASER_MAX_AMMO = 5
 #player
 PLAYER_WALK_SPEED = 50
 PLAYER_RUN_SPEED = 100
-PLAYER_HEALTH = 1000.0 #200.0
 
 #enemies
 ENEMY_PLAYER_SPOT_TIME = 3.0
@@ -53,7 +52,28 @@ ENEMY_VISION_RADIUS = 300 #pixels
 ENEMY_DEFAULT_SPEED = 50 #pixels/sec
 ENEMY_DEFAULT_TOOL = "Pistol"
 ENEMY_DEFAULT_FIRE_COOLDOWN = 1.0
+
+DIFFICULTY = "normal"
+DIFFICULTY_PRESETS = {
+    "easy": {"player_health": 1000.0, "enemy_aim_accuracy": 0.5},
+    "normal": {"player_health": 500.0, "enemy_aim_accuracy": 0.75},
+    "hard": {"player_health": 200.0, "enemy_aim_accuracy": 1.0},
+}
+PLAYER_HEALTH = 500.0
 ENEMY_AIM_ACCURACY = 0.5
+
+
+def set_difficulty(difficulty):
+    if difficulty not in DIFFICULTY_PRESETS:
+        raise ValueError(
+            f"Unknown difficulty {difficulty!r}; choose one of "
+            f"{', '.join(DIFFICULTY_PRESETS)}"
+        )
+
+    global DIFFICULTY, PLAYER_HEALTH, ENEMY_AIM_ACCURACY
+    DIFFICULTY = difficulty
+    PLAYER_HEALTH = DIFFICULTY_PRESETS[difficulty]["player_health"]
+    ENEMY_AIM_ACCURACY = DIFFICULTY_PRESETS[difficulty]["enemy_aim_accuracy"]
 
 ENEMY_DEFAULT_HEALTH = 150.0
 
