@@ -63,6 +63,7 @@ class DoorCollisionLayerTests(unittest.TestCase):
             self.assertIn(door_collision, tilemap.collision_rects)
 
             player = Player.__new__(Player)
+            player.god_mode = False
             player.pos = pygame.Vector2(544, 420)
             player.hitbox = pygame.Rect(534, 412, 20, 8)
             for _ in range(80):
@@ -103,6 +104,49 @@ class DoorCollisionLayerTests(unittest.TestCase):
             self.assertEqual(
                 tuple(tilemap.collision_rects),
                 (*runtime_rects, door_collision),
+            )
+
+    def test_opening_ship_doors_removes_only_the_door_sprite_collision(self):
+        level_path = os.path.join(
+            os.path.dirname(__file__), "../assets/levels/containership.tmx"
+        )
+        for door_name, x in (
+            ("Door1_576", 576),
+            ("Door1_736", 736),
+            ("Door1_896", 896),
+        ):
+            tilemap = TileMap(level_path)
+            collision_layer = tilemap.tmx_data.get_layer_by_name("Collisions")
+            source_objects = tuple(collision_layer)
+            source_rects = tuple(
+                pygame.Rect(obj.x, obj.y, obj.width, obj.height)
+                for obj in source_objects
+            )
+            runtime_rects = tuple(rect.copy() for rect in tilemap.collision_rects)
+            self.assertNotIn(pygame.Rect(x, 1403, 31, 4), tilemap.collision_rects)
+
+            door_group = tilemap._object_groups[door_name]
+            door = Door()
+            door.set_sprites(
+                door_group["sprites"],
+                dict(door_group["interaction_member"].properties),
+            )
+            door.set_tilemap(tilemap)
+            door_collision = door.collision_rects[0]
+            self.assertTrue(
+                any(rect is door_collision for rect in tilemap.collision_rects)
+            )
+
+            door.open()
+
+            self.assertEqual(tuple(tilemap.collision_rects), runtime_rects)
+            self.assertEqual(tuple(collision_layer), source_objects)
+            self.assertEqual(
+                tuple(
+                    pygame.Rect(obj.x, obj.y, obj.width, obj.height)
+                    for obj in collision_layer
+                ),
+                source_rects,
             )
 
 

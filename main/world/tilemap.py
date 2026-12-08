@@ -474,10 +474,17 @@ class TileMap:
         # _load_y_sorted_objects — so the collider offsets from the
         # tileset apply directly, no grid-cell math needed.
         objects_layer = self._get_object_layer([TILED_OBJECTS_LAYER_NAME, "Objektebene", "Objects", "objects"])
+        door_object_names = {
+            group["interaction_member"].name
+            for group in self._object_groups.values()
+            if group["interaction_member"] is not None
+            and group["interaction_member"].properties.get("InteractibleClass")
+            in ("Door", "ContainerDoor")
+        }
 
         if isinstance(objects_layer, pytmx.TiledObjectGroup):
             for obj in objects_layer:
-                if not obj.gid:
+                if not obj.gid or obj.name in door_object_names:
                     continue
                 props = self.tmx_data.get_tile_properties_by_gid(obj.gid)
                 if not props or not props.get("colliders"):
