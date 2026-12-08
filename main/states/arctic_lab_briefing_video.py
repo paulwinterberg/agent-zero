@@ -1,5 +1,4 @@
 from core import state_manager
-from states.gameplay import Gameplay
 from states.video_state import VideoState
 
 
@@ -8,4 +7,5 @@ class ArcticLabBriefingVideo(VideoState):
         super().__init__("assets/videos/AgentZeroAfterContainershipBriefing.mp4", start_delay=7)
 
     def on_finished(self):
+        from states.gameplay import Gameplay
         state_manager.replace(Gameplay(level="antarctica"))
