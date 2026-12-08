@@ -76,7 +76,11 @@ class ContainershipLevel(Level):
     }
 
 class HQLobbyLevel(Level):
-    MESSAGES = {}
+    MESSAGES = {
+        "1": (
+            "Plant the bomb in the room farthest down the hall."
+        )
+    }
 
 class TestLevel(Level):
     MESSAGES = {}

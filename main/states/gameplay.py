@@ -2,6 +2,8 @@ import math
 
 import pygame
 import pygame_gui
+from states.final_mission_briefing_m import FinalMissionBriefingM
+from states.arctic_lab_briefing_video import ArcticLabBriefingVideo
 import settings
 import core.state_manager as state_manager
 from core import audio
@@ -496,9 +498,15 @@ class Gameplay(GameState):
                 for event in events
             )
         ):
-            state_manager.replace(
-                Gameplay(initial_money=self.tool_manager.money, level=self.level_name)
-            )
+            #TODO this is very hacky...
+            if self.level_name == "containership":
+                state_manager.replace(ArcticLabBriefingVideo())
+            elif self.level_name == "antarctica":
+                state_manager.replace(FinalMissionBriefingM())
+            else:
+                state_manager.replace(
+                    Gameplay(initial_money=self.tool_manager.money, level=self.level_name)
+                )
     
     def draw(self, screen, dt):
         render_world(
