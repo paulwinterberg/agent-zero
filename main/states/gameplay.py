@@ -2,6 +2,7 @@ import math
 
 import pygame
 import pygame_gui
+from states.arctic_lab_ending_video import ArcticLabEndingVideo
 from states.final_mission_briefing_m import FinalMissionBriefingM
 from states.arctic_lab_briefing_video import ArcticLabBriefingVideo
 import settings
@@ -422,13 +423,8 @@ class Gameplay(GameState):
         if self.ambience_sound is not None:
             self.ambience_sound.stop()
 
-        from states.intro_video import IntroVideo
-
-        state_manager.push(
-            IntroVideo(
-                "assets/videos/AntarcticaLabEnding.mp4",
-                on_complete=self._complete_antarctica_mission,
-            )
+        state_manager.replace(
+            ArcticLabEndingVideo()
         )
 
     def _complete_antarctica_mission(self):
@@ -1049,7 +1045,7 @@ class Gameplay(GameState):
                 + self.level_meta.COMPLETION_MESSAGE_DURATION
             ):
                 prompt = self.small_font.render(
-                    "Press ENTER to replay this level", True, (255, 255, 255)
+                    "Press ENTER to continue", True, (255, 255, 255)
                 )
                 screen.blit(
                     prompt,
