@@ -147,6 +147,7 @@ class Gameplay(GameState):
         self.pause_buttons = []
         self.shop_message = ""
         self.death_screen_active = False
+        self.god_mode_key_presses = 0
         self.continue_button = pygame.Rect(0, 0, 0, 0)
         self.tutorial_points = {
             name: point
@@ -226,6 +227,15 @@ class Gameplay(GameState):
                 self.pause_menu_selected_index = 0
                 self._layout_pause_buttons(pygame.display.get_surface().get_size())
                 return
+            if (
+                event.type == pygame.KEYDOWN
+                and event.key == pygame.K_i
+                and not self.player.god_mode
+            ):
+                self.god_mode_key_presses += 1
+                if self.god_mode_key_presses == 5:
+                    self.player.god_mode = True
+                    hints.display("God Mode activated", display_time=3)
 
         if self.hint_active:
             if any(

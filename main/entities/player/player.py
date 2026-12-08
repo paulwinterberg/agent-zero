@@ -51,9 +51,11 @@ class Player(pygame.sprite.Sprite):
         self.max_health = settings.PLAYER_HEALTH
         self.health = settings.PLAYER_HEALTH
         self.dead = False
+        self.god_mode = False
+        self.god_mode_speed_multiplier = 4
 
     def take_damage(self, dmg: float):
-        if self.dead: return
+        if self.dead or self.god_mode: return
     
         self.health = max(0, self.health - dmg)
     
@@ -168,6 +170,11 @@ class Player(pygame.sprite.Sprite):
             return self.walkspeed * speed_multiplier
 
     def _move_and_collide(self, motion, tilemap: TileMap):
+        if self.god_mode:
+            self.pos += motion
+            self.hitbox.midbottom = (round(self.pos.x), round(self.pos.y))
+            return
+
         # horizontal
         self.pos.x += motion.x
         self.hitbox.x = round(self.pos.x - self.hitbox.width / 2)
@@ -208,6 +215,8 @@ class Player(pygame.sprite.Sprite):
             else:
                 self.slide_position_shift_pending = 0
         speed = self._resolve_speed_and_stamina(keys, dt)
+        if self.god_mode:
+            speed *= self.god_mode_speed_multiplier
 
         direction = self.slide_dir if self.slidetime > 0 else move_dir
         motion = direction * speed * dt

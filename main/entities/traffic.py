@@ -195,6 +195,8 @@ class TrafficManager:
             direction = direction.normalize()
 
         speed = 250 if keys[pygame.K_LSHIFT] or keys[pygame.K_RSHIFT] else 190
+        if self.player.god_mode:
+            speed *= self.player.god_mode_speed_multiplier
         self.player_position += direction * speed * dt
         half_width = self.player.hitbox.width / 2
         half_height = self.player.hitbox.height / 2
@@ -224,7 +226,10 @@ class TrafficManager:
                 vehicle,
                 self.tilemap.y_sort_layer(vehicle.hitbox.bottom),
             )
-            if vehicle.hitbox.colliderect(self.player.hitbox):
+            if (
+                not self.player.god_mode
+                and vehicle.hitbox.colliderect(self.player.hitbox)
+            ):
                 self.player.die()
                 break
 
