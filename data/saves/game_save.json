@@ -1,8 +1,4 @@
 {
   "has_played": true,
-  "completed_levels": {
-    "tutorial": true,
-    "final_mission_compound": true,
-    "hq_lobby": true
-  }
+  "completed_levels": {}
 }

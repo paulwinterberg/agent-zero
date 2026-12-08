@@ -29,12 +29,13 @@ class VideoState(GameState):
     SKIP_HOLD_DURATION = 4.0
 
     def __init__(self, path: str, hold_time: float = 0.0, hold_last_frame: bool = False,
-                 start_delay: float = 0.0):
+                 start_delay: float = 0.0, can_skip: bool = True):
         self.clip = VideoFileClip(path)
         self.fps = self.clip.fps
         self.duration = self.clip.duration
         self.has_audio = self.clip.audio is not None
         self.audio_path = None
+        self.can_skip = can_skip
 
         self.start_delay = start_delay
         self.hold_last_frame = hold_last_frame
@@ -140,9 +141,9 @@ class VideoState(GameState):
                 self.on_start()
             return
 
-        if not self.video_done:
+        if not self.video_done and self.can_skip:
             keys = pygame.key.get_pressed()
-            if keys[pygame.K_RETURN] or keys[pygame.K_KP_ENTER]:
+            if keys[pygame.K_RETURN] or keys[pygame.K_KP_ENTER] :
                 self.skip_hold_elapsed = min(
                     self.SKIP_HOLD_DURATION,
                     self.skip_hold_elapsed + max(0.0, dt),
@@ -178,7 +179,7 @@ class VideoState(GameState):
             sw, sh = self.frame_surf.get_size()
             target.blit(self.frame_surf, ((tw - sw) // 2, (th - sh) // 2))
 
-        if self.started and not self.video_done and not self.finished:
+        if self.started and not self.video_done and not self.finished and self.can_skip:
             self._draw_skip_prompt(target)
 
         pygame.display.flip()
