@@ -10,7 +10,7 @@ Go to [the latest release](https://github.com/paulwinterberg/agent-zero/releases
 Extract the ZIP to its own folder somewhere using 'Extract All.'
 
 ### 3. Run the EXE
-Run `AgentZero.exe` to launch the game. You may get a warning from Microsoft Defender because the exe is unsigned. You can safely ignore it. <br>
+Run `AgentZero.exe` to launch the game. You may get a warning from Microsoft Defender because the executable is unsigned. You can safely ignore it. <br>
 Have fun playing!
 
 ## Installation & Building via Git
@@ -57,7 +57,7 @@ Select Levels in the ESC menu to load another level.
 | 5x I | TESTING ONLY, activates "God Mode" |
 
 # Important Links
-[Trello und Kanban Board](https://trello.com/invite/b/6a869eb7d8df716f58013d79/ATTI82bc1ad52be623a3ad70e4960448f472EAE2DDB6/game)
+[Trello and Kanban Board](https://trello.com/invite/b/6a869eb7d8df716f58013d79/ATTI82bc1ad52be623a3ad70e4960448f472EAE2DDB6/game)
 
 # Additional Tools
 ## To merge main branch into current branch:
