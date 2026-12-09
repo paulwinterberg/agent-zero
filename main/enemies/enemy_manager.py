@@ -2,6 +2,7 @@ from world.tilemap import TileMap
 from entities.enemy import Enemy
 from entities.boss import BossEnemy
 from entities.scientist import Scientist
+from enemies.enemy_states import ChaseState
 from globals import globs
 
 class EnemyManager:
@@ -70,29 +71,27 @@ class EnemyManager:
             self._remove_enemy(enemy)
 
         self.enemies = [self.boss] if self.boss is not None else []
+        player = globs["player"]
         for spawn in self.enemy_spawns:
             if spawn["type"] != "EnemySpawn":
                 continue
+
+            path = self.get_enemy_path(spawn["name"])
+            group_id = spawn["properties"].get("EnemyGroup")
+            cant_move = self._property_is_true(
+                spawn["properties"].get("CantMove")
+            )
             enemy = Enemy(
                 (spawn["rect"].left, spawn["rect"].top),
-                self.get_enemy_path(spawn["name"]),
+                path,
                 tool_manager=self.tool_manager,
-                groupId=spawn["properties"].get("EnemyGroup"),
-                cant_move=self._property_is_true(
-                    spawn["properties"].get("CantMove")
-                ),
+                groupId=group_id,
+                cant_move=cant_move,
             )
+            enemy.change_state(ChaseState())
+            enemy.state.target = player
+            enemy.state.last_known_target_position = player.pos.copy()
             self._add_enemy(enemy)
-
-        map_enemies = [enemy for enemy in self.enemies if enemy is not self.boss]
-        for index, enemy in enumerate(map_enemies):
-            offset = 36 if index % 2 == 0 else -36
-            extra_enemy = Enemy(
-                (enemy.hitbox.centerx + offset, enemy.hitbox.centery),
-                tool_manager=self.tool_manager,
-                cant_move=enemy.cant_move,
-            )
-            self._add_enemy(extra_enemy)
 
         self._assign_enemy_groups()
 

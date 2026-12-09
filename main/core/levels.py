@@ -109,7 +109,6 @@ class TrafficLevel(Level):
     MESSAGES = {
         "TrafficStart": (
             "You are being chased by 2 enemy cars. Make it safely to MI6 Headquarters. "
-            "Then park the car in the underground parking area and activate the bomb."
         ),
     }
     AMBIENCE = "storegraphic-traffic-in-city-309236.mp3"
@@ -119,85 +118,72 @@ class BossBattleLevel(Level):
     AMBIENCE = "city_sounds.mp3"
     PHASE_DIALOGUES = {
         2: (
-            ("AGENT X", "I need to know if I can trust you."),
-            ("AGENT 0", "You called me here. Start talking."),
+            ("AGENT M", "I see you have grown strong."),
+            ("AGENT 0", "Are all the things Agent X said true?"),
             (
-                "AGENT X",
-                "Not so fast. You've been working for MI6 for a long time. I need to see what you're capable of.",
+                "AGENT M",
+                "Not so fast. You've been manipulated by him.",
             ),
-            ("AGENT 0", "You want to continue the fight?"),
-            ("AGENT X", "Consider it a test."),
+            ("AGENT 0", "I dont think so. You want to continue the fight?"),
+            ("AGENT M", "Consider it a test."),
         ),
         3: (
             ("AGENT 0", "Enough! What is this all about?"),
-            ("AGENT X", "Your mission in Antarctica. Dr. Edward Frost."),
+            ("AGENT M", "About you changing the sides."),
             (
                 "AGENT 0",
-                "I was ordered to capture him and destroy his research. That's all I know.",
+                "You are bad people, the people from Tarsovia are suffuring!",
             ),
-            ("AGENT X", "That's exactly what they wanted you to believe."),
+            ("AGENT M", "That's exactly what he wanted you to believe."),
             ("AGENT 0", "What are you talking about?"),
             (
-                "AGENT X",
-                "Frost wasn't developing a weapon. His discovery, the Magic Powder, could have changed medicine forever. It had the potential to help cure diseases and save thousands of lives.",
+                "AGENT M",
+                "All Agent X told you is not true.",
             ),
-            ("AGENT 0", "Then why did MI6 want it destroyed?"),
+            ("AGENT 0", "Then why does it make sense? Why does it all fit into the puzzle?"),
             (
-                "AGENT X",
-                "Because they couldn't control it. Their partners in the pharmaceutical industry stood to lose billions if a treatment like this became widely available.",
+                "AGENT M",
+                "He made you to believe lies.",
             ),
-            ("AGENT 0", "So they made me destroy it?"),
+            ("AGENT 0", "Why would Agent X lie?"),
             (
-                "AGENT X",
-                "They used you. They wanted Frost captured, his research erased, and the truth buried.",
+                "AGENT M",
+                "He used you. They wanted the truth buried.",
             ),
-            ("AGENT 0", "I don't believe you. Why should I trust a traitor?"),
-            ("AGENT X", "Because I'm the only one telling you the truth."),
+            ("AGENT 0", "I don't believe you."),
+            ("AGENT M", "Because I'm the only one telling you the truth."),
             ("AGENT 0", "Then prove it!"),
-            ("AGENT X", "I was hoping you'd say that."),
+            ("AGENT M", "I was hoping you'd say that."),
         ),
         4: (
-            (
-                "MI6 RADIO",
-                "Attention. Agent X has been located. All units, move in. Eliminate both targets.",
-            ),
-            ("AGENT 0", "Both targets? They're coming for me too?"),
-            ("AGENT X", "Now do you believe me?"),
-            ("AGENT 0", "I guess we have a common enemy."),
-            (
-                "AGENT X",
-                "For now, we fight together. We can settle things between us later.",
-            ),
-            ("AGENT 0", "Deal."),
-            ("AGENT X", "This contains the evidence. Everything MI6 tried to hide."),
-            ("AGENT 0", "Then let's make sure they don't get it."),
-            ("AGENT X", "Stay close. There are more of them coming."),
+            ("MI6 RADIO", "Attention. Agent M was eliminated by Agent Zero. All Uits move in and kill him."),
+            ("AGENT 0", "This is going to be fun!"),
         ),
     }
     DIALOGUE = (
         ("AGENT 0", "What's this?"),
         (
             "MI6 RADIO",
-            "Attention. All available agents. We have reason to believe that Agent X is somewhere in the area. Keep your eyes open. Do not approach without authorization.",
+            "Attention. All available agents. We have found Agent Zero in the area. His Car was destroyed and he is by foot. Keep your eyes open. Do not approach without authorization.",
         ),
-        ("AGENT 0", "Agent X?"),
-        ("AGENT X", "I see you found my equipment."),
+        ("AGENT 0", "Agent M?"),
+        ("AGENT M", "I see you found my equipment."),
         ("AGENT 0", "Who is this?"),
-        ("AGENT X", "Someone who has been trying to warn you."),
+        ("AGENT M", "Someone who has been trying to find you."),
         ("AGENT 0", "Where are you?"),
-        ("AGENT X", "Look around. I'm closer than you think."),
+        ("AGENT M", "Look around. I'm closer than you think."),
         (
-            "AGENT X",
-            "Before we talk, there's something you need to remember. Your mission in Antarctica. Dr. Edward Frost.",
+            "AGENT M",
+            "Before we talk, there's something you need to remember. Your mission in the Compound. Agent X.",
         ),
         ("AGENT 0", "What about him?"),
         (
-            "AGENT X",
-            "You were told he was dangerous. But did you ever ask yourself why MI6 wanted him captured?",
+            "AGENT M",
+            "You were told he was dangerous. But you did not kill Him!",
         ),
         (
-            "AGENT X",
-            "We need to talk. But first, I need to know if I can trust you.",
+            "AGENT M",
+            "And for that you will die. Lets test your Skills.",
         ),
     )
     

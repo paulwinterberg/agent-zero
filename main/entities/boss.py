@@ -55,7 +55,7 @@ class BossEnemy(Enemy):
             if self.spawn_minions is not None:
                 self.spawn_minions(self)
         else:
-            self._become_ally()
+            self.die()
 
     def _become_ally(self):
         self.allied = True

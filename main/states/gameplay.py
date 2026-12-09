@@ -19,6 +19,8 @@ from states.game_state import GameState
 from core.renderer import load_tilemap, render_world, get_ui_manager, get_ui_manager
 from core.interactions import InteractionManager
 from world.tools.tools import MissionToolManager
+from world.tools.ak47 import AK47
+from world.tools.pistol import Pistol
 from world.interactibles.hint import Hint
 from enemies.enemy_manager import EnemyManager
 
@@ -44,7 +46,7 @@ class Gameplay(GameState):
         for level_name in levels.LEVELS
     )
 
-    def __init__(self, initial_money=0, level="containership", tools: list = []):
+    def __init__(self, initial_money=None, level="containership", tools: list = []):
         self.level_name = level
         self.player = Player(clothed=level != "tutorial")
         globs["player"] = self.player
@@ -53,7 +55,10 @@ class Gameplay(GameState):
         self.interaction_manager = InteractionManager()
         self.interaction_manager.initialize_doors(self.tilemap)
         self.tool_manager = MissionToolManager(self.group, self.tilemap)
-        self.tool_manager.money = initial_money
+        self.tool_manager.money = (
+            globs.get("money", 0) if initial_money is None else initial_money
+        )
+        globs["money"] = self.tool_manager.money
         self.enemy_manager = EnemyManager(
             self.tilemap,
             self.group,
@@ -64,6 +69,7 @@ class Gameplay(GameState):
         self.level_meta = levels.LEVELS[level]
         self.ambience_sound = None
         self.boss_ending_started = False
+        self.boss_ending_elapsed = 0
         self.traffic_ending_started = False
         self.antarctica_ending_started = False
         
@@ -178,6 +184,7 @@ class Gameplay(GameState):
         )
 
     def exit(self):
+        globs["money"] = self.tool_manager.money
         if self.ambience_sound is not None:
             self.ambience_sound.stop()
         self.stamina_bar.kill()
@@ -195,6 +202,18 @@ class Gameplay(GameState):
         audio.stop_all()
     
     def update(self, dt, events):
+        if self.boss_ending_started:
+            self.boss_ending_elapsed += dt
+            if self.boss_ending_elapsed >= 0.75:
+                state_manager.replace(
+                    Gameplay(
+                        initial_money=self.tool_manager.money,
+                        level="hq_lobby",
+                        tools=[AK47(), Pistol()],
+                    )
+                )
+            return
+
         if self.dialogue_active:
             self._update_dialogue(events)
             return
@@ -366,7 +385,7 @@ class Gameplay(GameState):
             boss.health / boss.max_health * 100.0
         )
         self.boss_health_label.set_text(
-            f"Agent X - Phase {boss.phase} - "
+            f"Agent M - Phase {boss.phase} - "
             f"{int(boss.health)} / {int(boss.max_health)}"
         )
 
@@ -375,7 +394,7 @@ class Gameplay(GameState):
         return (
             self.level_name == "bossbattle"
             and boss is not None
-            and boss.allied
+            and boss.dead
             and not self.boss_ending_started
             and all(
                 enemy is boss or enemy.dead
@@ -387,15 +406,7 @@ class Gameplay(GameState):
         self.boss_ending_started = True
         if self.ambience_sound is not None:
             self.ambience_sound.stop()
-
-        from states.intro_video import IntroVideo
-
-        state_manager.push(
-            IntroVideo(
-                "assets/videos/bossfight_ending.mp4",
-                on_complete=self._complete_bossfight_mission,
-            )
-        )
+        self.boss_ending_elapsed = 0
 
     def _start_traffic_ending(self):
         if self.traffic_ending_started:
@@ -404,17 +415,12 @@ class Gameplay(GameState):
         if self.ambience_sound is not None:
             self.ambience_sound.stop()
 
-        from states.intro_video import IntroVideo
-
-        state_manager.push(
-            IntroVideo(
-                "assets/videos/MI6_Defeated.mp4",
-                on_complete=self._complete_traffic_mission,
+        state_manager.replace(
+            Gameplay(
+                initial_money=self.tool_manager.money,
+                level="bossbattle",
             )
         )
-
-    def _complete_traffic_mission(self):
-        self._start_completion()
 
     def _start_antarctica_ending(self):
         if self.antarctica_ending_started:
@@ -429,15 +435,6 @@ class Gameplay(GameState):
 
     def _complete_antarctica_mission(self):
         self._start_completion()
-
-    def _complete_bossfight_mission(self):
-        state_manager.pop()
-        state_manager.replace(
-            Gameplay(
-                initial_money=self.tool_manager.money,
-                level="traffic",
-            )
-        )
 
     def _is_hint_nearby(self):
         nearest = self.interaction_manager.get_nearest_interaction()
@@ -509,6 +506,13 @@ class Gameplay(GameState):
                 state_manager.replace(ArcticLabBriefingVideo())
             elif self.level_name == "antarctica":
                 state_manager.replace(FinalMissionBriefingM())
+            elif self.level_name == "traffic":
+                state_manager.replace(
+                    Gameplay(
+                        initial_money=self.tool_manager.money,
+                        level="bossbattle",
+                    )
+                )
             else:
                 state_manager.replace(
                     Gameplay(initial_money=self.tool_manager.money, level=self.level_name)
@@ -551,6 +555,8 @@ class Gameplay(GameState):
             self._draw_hint_prompt(screen)
         if self.dialogue_active:
             self._draw_dialogue(screen)
+        if self.boss_ending_started:
+            screen.fill((0, 0, 0))
 
     def _update_dialogue(self, events):
         for event in events:
@@ -571,18 +577,22 @@ class Gameplay(GameState):
 
     def _check_boss_phase_dialogue(self):
         boss = self.enemy_manager.boss
-        if boss is None or boss.phase == self.observed_boss_phase:
+        if boss is None:
             return False
 
-        self.observed_boss_phase = boss.phase
-        dialogue = self.level_meta.PHASE_DIALOGUES.get(boss.phase, ())
+        phase = 4 if boss.dead else boss.phase
+        if phase == self.observed_boss_phase:
+            return False
+
+        self.observed_boss_phase = phase
+        dialogue = self.level_meta.PHASE_DIALOGUES.get(phase, ())
         if not dialogue:
             return False
 
         self.dialogue_lines = dialogue
         self.dialogue_index = 0
         self.dialogue_active = True
-        self.dialogue_phase = boss.phase
+        self.dialogue_phase = phase
         self._update_boss_hud()
         return True
 
@@ -595,7 +605,7 @@ class Gameplay(GameState):
         screen.blit(panel, (0, panel_top))
 
         portrait = None
-        if speaker == "AGENT X" and self.enemy_manager.boss is not None:
+        if speaker == "AGENT M" and self.enemy_manager.boss is not None:
             portrait = self.enemy_manager.boss.image
         portrait_width = 0
         if portrait is not None:
