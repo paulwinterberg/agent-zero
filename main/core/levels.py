@@ -108,7 +108,7 @@ class AntarcticaLevel(Level):
 class TrafficLevel(Level):
     MESSAGES = {
         "TrafficStart": (
-            "You are being chased by 2 enemy cars. Make it safely to MI6 Headquarters. "
+            "You are being chased by MI6. Outrun them and make it to MI6 Headquarters. "
         ),
     }
     AMBIENCE = "storegraphic-traffic-in-city-309236.mp3"
@@ -118,79 +118,76 @@ class BossBattleLevel(Level):
     AMBIENCE = "city_sounds.mp3"
     PHASE_DIALOGUES = {
         2: (
-            ("AGENT M", "I see you have grown strong."),
             ("AGENT 0", "Are all the things Agent X said true?"),
             (
-                "AGENT M",
-                "Not so fast. You've been manipulated by him.",
+                "M",
+                "You've been manipulated by him. Don't believe anything he told you.",
             ),
-            ("AGENT 0", "I dont think so. You want to continue the fight?"),
-            ("AGENT M", "Consider it a test."),
+            ("AGENT 0", "I dont think so. Fight me!"),
+            ("M", "Zero! Think about it."),
         ),
         3: (
-            ("AGENT 0", "Enough! What is this all about?"),
-            ("AGENT M", "About you changing the sides."),
+            ("AGENT 0", "Enough! Why didn't you tell me the truth?"),
+            ("M", "We gave you a home, Zero. A family. And you want to blow all that because of some lunatic?"),
             (
                 "AGENT 0",
-                "You are bad people, the people from Tarsovia are suffuring!",
+                "The people of Tarsovia are suffering! How can you do this??",
             ),
-            ("AGENT M", "That's exactly what he wanted you to believe."),
+            ("M", "That's exactly what he wanted you to believe."),
             ("AGENT 0", "What are you talking about?"),
             (
-                "AGENT M",
-                "All Agent X told you is not true.",
+                "M",
+                "Zero. Stop fighting. Let's talk about this.",
             ),
             ("AGENT 0", "Then why does it make sense? Why does it all fit into the puzzle?"),
             (
-                "AGENT M",
+                "M",
                 "He made you to believe lies.",
             ),
             ("AGENT 0", "Why would Agent X lie?"),
             (
-                "AGENT M",
+                "M",
                 "He used you. They wanted the truth buried.",
             ),
             ("AGENT 0", "I don't believe you."),
-            ("AGENT M", "Because I'm the only one telling you the truth."),
+            ("M", "Because I'm the only one telling you the truth."),
             ("AGENT 0", "Then prove it!"),
-            ("AGENT M", "I was hoping you'd say that."),
+            ("M", "I was hoping you'd say that."),
         ),
         4: (
-            ("MI6 RADIO", "Attention. Agent M was eliminated by Agent Zero. All Uits move in and kill him."),
-            ("AGENT 0", "This is going to be fun!"),
+            ("MI6 RADIO", "Attention. M has been eliminated. Move in to eliminate former Agent Zero."),
+            ("AGENT 0", "I'm sorry it had to come to this."),
         ),
     }
     DIALOGUE = (
         ("AGENT 0", "What's this?"),
         (
             "MI6 RADIO",
-            "Attention. All available agents. We have found Agent Zero in the area. His Car was destroyed and he is by foot. Keep your eyes open. Do not approach without authorization.",
+            "Attention. All available agents. We have located Agent Zero in the area. He is considered dangerous. Keep your eyes open and do not approach without authorization.",
         ),
-        ("AGENT 0", "Agent M?"),
-        ("AGENT M", "I see you found my equipment."),
-        ("AGENT 0", "Who is this?"),
-        ("AGENT M", "Someone who has been trying to find you."),
-        ("AGENT 0", "Where are you?"),
-        ("AGENT M", "Look around. I'm closer than you think."),
+        ("AGENT 0", "M?"),
+        ("M", "Finally! We've been looking for you Zero!."),
+        ("AGENT 0", "You can stop lying, M. I know."),
+        ("M", "Lie? I've never lied to you, Zero."),
+        ("AGENT 0", "Talk to me face to face, M."),
+        ("M", "I'm right here."),
         (
-            "AGENT M",
-            "Before we talk, there's something you need to remember. Your mission in the Compound. Agent X.",
+            "M",
+            "What happened at the compound, Zero?",
         ),
-        ("AGENT 0", "What about him?"),
+        ("AGENT 0", "Agent X told me the truth. You were using me the entire time."),
         (
-            "AGENT M",
-            "You were told he was dangerous. But you did not kill Him!",
+            "M",
+            "You were told he was dangerous and to follow mission protocol. You didn't kill him!",
         ),
         (
-            "AGENT M",
-            "And for that you will die. Lets test your Skills.",
+            "M",
+            "I'm sorry it had to come to this, Zero. You can still reconsider...",
         ),
     )
     
 class FinalMissionLevel(Level):
-    MESSAGES = {
-
-    }
+    MESSAGES = {}
 
 LEVELS = {
     "tutorial": TutorialIslandLevel,

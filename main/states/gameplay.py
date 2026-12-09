@@ -385,7 +385,7 @@ class Gameplay(GameState):
             boss.health / boss.max_health * 100.0
         )
         self.boss_health_label.set_text(
-            f"Agent M - Phase {boss.phase} - "
+            f"M - Phase {boss.phase} - "
             f"{int(boss.health)} / {int(boss.max_health)}"
         )
 
@@ -605,7 +605,7 @@ class Gameplay(GameState):
         screen.blit(panel, (0, panel_top))
 
         portrait = None
-        if speaker == "AGENT M" and self.enemy_manager.boss is not None:
+        if speaker == "M" and self.enemy_manager.boss is not None:
             portrait = self.enemy_manager.boss.image
         portrait_width = 0
         if portrait is not None:
